@@ -2,6 +2,8 @@ import sys
 import os
 from dotenv import load_dotenv
 
+# Verificación de identidad de desarrollador
+
 # Importamos los cargadores de recursos
 from app.core.llm_client import LLMClient
 from app.core.prompt_loader import PromptLoader
