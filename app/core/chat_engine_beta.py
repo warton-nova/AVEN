@@ -11,6 +11,8 @@ class ChatEngine:
 
     def __init__(self, llm_client, identity_prompt):
 
+        print("--- ✅ MOTOR CARGADO: [VERSIÓN BETA]\n") # <--- control de versión
+        
         self.llm = llm_client
         self.identity = identity_prompt
         self.rules = self.load_rules()
