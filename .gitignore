@@ -1,0 +1,16 @@
+# Secretos
+.env
+.env.local
+
+# Entornos virtuales
+venv/
+env/
+ENV/
+.venv/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# VS Code (Opcional, guarda configuraciones de tu editor)
+.vscode/

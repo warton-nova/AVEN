@@ -1,0 +1,161 @@
+{
+  "productos": [
+
+    {
+      "id": "anestesia_lignospan",
+      "nombre": "Lignospan 2% con Epinefrina 1:100000",
+      "marca": "Septodont",
+      "categoria": "anestesia",
+      "descripcion": "Anestésico local a base de lidocaína utilizado para infiltración y bloqueo nervioso en procedimientos odontológicos.",
+      "usos": ["anestesia dental", "restauraciones", "extracciones"],
+      "presentacion": "Caja 50 carpules 1.7ml",
+      "precio": 38,
+      "moneda": "USD",
+      "stock": 20
+    },
+
+    {
+      "id": "anestesia_septocaine",
+      "nombre": "Septocaine Articaine 4% con Epinefrina",
+      "marca": "Septodont",
+      "categoria": "anestesia",
+      "descripcion": "Anestésico local con articaína utilizado para infiltración en odontología.",
+      "usos": ["anestesia dental", "cirugía dental"],
+      "presentacion": "Caja 50 carpules",
+      "precio": 45,
+      "moneda": "USD",
+      "stock": 15
+    },
+
+    {
+      "id": "anestesia_orabloc",
+      "nombre": "Orabloc Articaine 4%",
+      "marca": "Pierrel",
+      "categoria": "anestesia",
+      "descripcion": "Anestésico dental de acción rápida con articaína.",
+      "usos": ["anestesia dental"],
+      "presentacion": "Caja 50 carpules",
+      "precio": 40,
+      "moneda": "USD",
+      "stock": 10
+    },
+
+    {
+      "id": "anestesia_carbocaine",
+      "nombre": "Carbocaine 3% Mepivacaine",
+      "marca": "Cook-Waite",
+      "categoria": "anestesia",
+      "descripcion": "Anestésico local a base de mepivacaína utilizado cuando no se desea vasoconstrictor.",
+      "usos": ["anestesia dental"],
+      "presentacion": "Caja 50 carpules",
+      "precio": 42,
+      "moneda": "USD",
+      "stock": 12
+    },
+
+    {
+      "id": "anestesia_marcaine",
+      "nombre": "Marcaine 0.5% Bupivacaine",
+      "marca": "Cook-Waite",
+      "categoria": "anestesia",
+      "descripcion": "Anestésico dental de larga duración utilizado en procedimientos quirúrgicos.",
+      "usos": ["anestesia dental", "cirugía oral"],
+      "presentacion": "Caja 50 carpules",
+      "precio": 44,
+      "moneda": "USD",
+      "stock": 8
+    },
+
+    {
+      "id": "resina_filtek",
+      "nombre": "Filtek Supreme XTE",
+      "marca": "3M",
+      "categoria": "resinas",
+      "descripcion": "Resina compuesta nanorrelleno para restauraciones estéticas anteriores y posteriores.",
+      "usos": ["restauraciones", "odontologia estetica"],
+      "presentacion": "Jeringa 4g",
+      "precio": 95,
+      "moneda": "USD",
+      "stock": 7
+    },
+
+    {
+      "id": "adhesivo_scotchbond",
+      "nombre": "Scotchbond Universal Adhesive",
+      "marca": "3M",
+      "categoria": "adhesivos",
+      "descripcion": "Sistema adhesivo universal para múltiples técnicas adhesivas.",
+      "usos": ["adhesion resina", "restauraciones"],
+      "presentacion": "Frasco 5ml",
+      "precio": 65,
+      "moneda": "USD",
+      "stock": 10
+    },
+
+    {
+      "id": "acido_etch",
+      "nombre": "Ultra-Etch Ácido Fosfórico 35%",
+      "marca": "Ultradent",
+      "categoria": "grabadores",
+      "descripcion": "Gel de ácido fosfórico para grabado de esmalte y dentina.",
+      "usos": ["grabado esmalte", "adhesion"],
+      "presentacion": "Jeringa 3ml",
+      "precio": 18,
+      "moneda": "USD",
+      "stock": 30
+    },
+
+    {
+      "id": "resina_bulk",
+      "nombre": "Filtek One Bulk Fill",
+      "marca": "3M",
+      "categoria": "resinas",
+      "descripcion": "Resina compuesta para restauraciones posteriores en incrementos grandes.",
+      "usos": ["restauraciones posteriores"],
+      "presentacion": "Jeringa 4g",
+      "precio": 98,
+      "moneda": "USD",
+      "stock": 5
+    },
+
+    {
+      "id": "cemento_relyx",
+      "nombre": "RelyX Universal Cement",
+      "marca": "3M",
+      "categoria": "cementos",
+      "descripcion": "Cemento resinoso universal para cementación de restauraciones indirectas.",
+      "usos": ["cementacion coronas", "cementacion puentes"],
+      "presentacion": "Cartucho",
+      "precio": 120,
+      "moneda": "USD",
+      "stock": 6
+    },
+
+    {
+      "id": "pulido_soflex",
+      "nombre": "Sof-Lex Discos de Pulido",
+      "marca": "3M",
+      "categoria": "pulido",
+      "descripcion": "Sistema de discos abrasivos para acabado y pulido de restauraciones.",
+      "usos": ["pulido resinas"],
+      "presentacion": "Kit",
+      "precio": 55,
+      "moneda": "USD",
+      "stock": 9
+    },
+
+    {
+      "id": "jeringa_carpule",
+      "nombre": "Jeringa Carpule Aspirante",
+      "marca": "NewMed",
+      "categoria": "instrumental",
+      "descripcion": "Jeringa dental reutilizable para administrar anestesia local mediante carpules.",
+      "usos": ["administracion anestesia"],
+      "presentacion": "Acero inoxidable",
+      "precio": 35,
+      "moneda": "USD",
+      "stock": 14
+    }
+
+  ]
+}
