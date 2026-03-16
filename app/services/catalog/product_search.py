@@ -6,7 +6,7 @@ class ProductSearch:
         self.categories = {p["categoria"].lower() for p in products}
 
     def search(self, query):
-        print("search")
+        print(".d> search")
         query_clean = re.sub(r'[.,!?]', '', query.lower())
         query_words = query_clean.split()
 
@@ -26,12 +26,14 @@ class ProductSearch:
         # 3. KEYWORD (Puntajes y Filtros)
         return self.search_by_keyword(query_clean)
 
+
     def search_by_category(self, categoria):
-        print("category")
+        print(".d> search_by_category")
         return [p for p in self.products if p["categoria"].lower() == categoria.lower()]
 
+
     def search_by_use(self, query):
-        print("use")
+        print(".d> search_by_use")
         results = []
         # Normalización básica de plurales para la duda del usuario
         query_words = [w.rstrip("s") for w in query.split()]
@@ -43,8 +45,9 @@ class ProductSearch:
                 results.append(p)
         return results
 
+
     def search_by_keyword(self, keyword):
-        print("keyword")
+        print(".d> search_by_keyword")
         results = []
 
         stopwords = {
@@ -61,6 +64,7 @@ class ProductSearch:
 
         query_words = re.findall(r"\b\w+\b", keyword.lower())
         # Bajamos a len(w) > 1 para no perder modelos como 'Z2'
+
         clean_query = [w.rstrip("s") for w in query_words if w not in stopwords and len(w) > 1]
 
         if not clean_query:
@@ -87,7 +91,7 @@ class ProductSearch:
 
             # --- Scoring en Descripción y Usos ---
             desc_p = p["descripcion"].lower()
-            usos_p = [u.lower().rstrip("s") for u in p["usos"]]
+            usos_p = [u.lower().rstrip("s") for u in (p.get("usos") or [])]
 
             for w in clean_query:
                 if w in desc_p: score += 1
@@ -96,7 +100,7 @@ class ProductSearch:
             if score > 0:
                 p["temp_score"] = score
                 results.append(p)
-                print(f"DEBUG: {p['nombre']} sumó {score} puntos")
+                print(f".d:: {p['nombre']} sumó {score} puntos")
 
         if not results:
             return []

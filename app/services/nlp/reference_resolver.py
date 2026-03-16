@@ -3,7 +3,7 @@ class ReferenceResolver:
     def resolve(self, message, last_products):
 
         if not last_products:
-            return None
+            return []
 
         text = message.lower()
         best_product = None
@@ -18,7 +18,8 @@ class ReferenceResolver:
             matches = sum(1 for w in words if w in text)
 
             # Si el usuario menciona la marca, sumamos un punto extra de confianza
-            if p["marca"].lower() in text:
+            marca = (p.get("marca") or "").lower()
+            if marca and marca in text:
                 matches += 1
                 
             # Si este producto tiene más coincidencias que el anterior, es el ganador temporal
@@ -26,5 +27,5 @@ class ReferenceResolver:
                 max_matches = matches
                 best_product = p
             
-            # Solo devolvemos si hubo al menos una coincidencia real
-            return [best_product] if best_product else None
+        # Solo devolvemos si hubo al menos una coincidencia real
+        return [best_product] if best_product else []

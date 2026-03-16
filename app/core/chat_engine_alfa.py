@@ -65,9 +65,11 @@ class ChatEngine:
     def ask(self, user_message):
         # 1. Detectar intención
         intent = self.intent_detector.detect(user_message)
+        print(".d> ask intent_detector:", intent)   # debug
 
         # 2. BUSCAR PRIMERO (Prioridad a lo que el usuario escribió ahora)
         products = self.product_search.search(user_message)
+        print(".d> ask products:", products)
 
         # 3. Si el buscador no encontró nada intenta resolver la referencia
         if not products:
@@ -84,9 +86,7 @@ class ChatEngine:
         if not products and self.last_products:
             products = self.last_products
 
-
         print(f"DEBUG - Productos listos para procesar: {[p['nombre'] for p in products]}")
-        print("INTENT DETECTED:", intent)   # debug
 
         # RESPONDER PRECIOS DIRECTAMENTE DESDE CATÁLOGO
         if products and self.is_price_question(user_message):
