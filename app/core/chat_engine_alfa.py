@@ -1,9 +1,9 @@
 from pathlib import Path
-
 from app.services.catalog.product_search import ProductSearch
 from app.services.catalog.catalog_loader import CatalogLoader
 from app.services.nlp.intent_detector import IntentDetector
 from app.services.nlp.context_builder import ContextBuilder
+from app.services.nlp.reference_resolver import ReferenceResolver
 
 
 class ChatEngine:
@@ -11,16 +11,19 @@ class ChatEngine:
     def __init__(self, llm_client, identity_prompt):
 
         print("--- ✅ MOTOR CARGADO: [VERSIÓN ALFA]\n") # <--- control de versión
-        
+
         self.llm = llm_client
         self.identity = identity_prompt
         self.rules = self.load_rules()
 
         self.intent_detector = IntentDetector()
         self.context_builder = ContextBuilder()
+        self.reference_resolver = ReferenceResolver()
 
         # cargar catálogo
         loader = CatalogLoader()
+        # imprimir info del catalogo para debug
+        loader.imprimir_info()
         products = loader.get_all_products()
 
         # crear motor de búsqueda
@@ -37,29 +40,65 @@ class ChatEngine:
         return path.read_text(encoding="utf-8")
 
 
-    def ask(self, user_message):
+    def is_price_question(self, text):
+        text = text.lower()
+        keywords = [
+            "precio",
+            "cuanto cuesta",
+            "cuánto cuesta",
+            "cuanto vale",
+            "cuánto vale",
+            "cuanto sale",
+            "cuánto sale",
+            "sale",
+            "sale cuanto",
+            "sale cuánto",
+            "a cuanto",
+            "a cuánto",
+            "valor",
+            "coste",
+            "costo"
+        ]
+        return any(k in text for k in keywords)
 
+
+    def ask(self, user_message):
+        # 1. Detectar intención
         intent = self.intent_detector.detect(user_message)
 
+        # 2. BUSCAR PRIMERO (Prioridad a lo que el usuario escribió ahora)
         products = self.product_search.search(user_message)
 
+        # 3. Si el buscador no encontró nada intenta resolver la referencia
+        if not products:
+             products = self.reference_resolver.resolve(user_message, self.last_products)
+             
         # si no encuentra productos, usar última categoría
         if not products and self.last_category:
                 products = self.product_search.search(self.last_category)
 
         # eliminar duplicados
-        unique = {}
-        for p in products:
-            unique[p["nombre"]] = p
-        products = list(unique.values())
+        products = list({p["nombre"]: p for p in products}.values())
 
         # si no encontramos productos usar últimos mencionados
         if not products and self.last_products:
             products = self.last_products
 
+
+        print(f"DEBUG - Productos listos para procesar: {[p['nombre'] for p in products]}")
+        print("INTENT DETECTED:", intent)   # debug
+
+        # RESPONDER PRECIOS DIRECTAMENTE DESDE CATÁLOGO
+        if products and self.is_price_question(user_message):
+            print("RESPONDIENDO PRECIO DIRECTAMENTE DESDE CATÁLOGO")   # debug
+            response = "Claro, aquí tienes los precios:\n\n"
+            for p in products[:5]:  # limitar a 5 productos
+                response += f"- {p['nombre']}: ${p['precio']}\n"
+            return response
+
         # guardar productos encontrados
         if products:
-            self.last_products = products
+            self.last_products = products[:5]
             self.last_category = products[0].get("categoria")
 
         # construir contexto usando ContextBuilder
@@ -99,8 +138,15 @@ Intento del cliente: {intent}
         response = self.llm.chat(messages)
 
         # guardar conversación
-        self.history.append({"role": "user", "content": user_message})
-        self.history.append({"role": "assistant", "content": response})
+        self.history.append({
+            "role": "user",
+            "content": user_message
+        })
+
+        self.history.append({
+            "role": "assistant",
+            "content": response
+        })
 
         # limitar historial
         self.history = self.history[-10:]

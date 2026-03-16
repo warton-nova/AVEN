@@ -6,20 +6,25 @@ class ReferenceResolver:
             return None
 
         text = message.lower()
+        best_product = None
+        max_matches = 0
 
         for p in last_products:
-
             nombre = p["nombre"].lower()
-            marca = p["marca"].lower()
+            # Creamos un set de palabras significativas (>=3 letras)
+            words = [w for w in nombre.split() if len(w) >= 3]
 
-            # dividir nombre en palabras
-            words = nombre.split()
+            # Contamos cuántas palabras del nombre del producto están en el mensaje
+            matches = sum(1 for w in words if w in text)
 
-            for w in words:
-                if len(w) > 3 and w in text:
-                    return [p]
-
-            if marca in text:
-                return [p]
-
-        return None
+            # Si el usuario menciona la marca, sumamos un punto extra de confianza
+            if p["marca"].lower() in text:
+                matches += 1
+                
+            # Si este producto tiene más coincidencias que el anterior, es el ganador temporal
+            if matches > max_matches:
+                max_matches = matches
+                best_product = p
+            
+            # Solo devolvemos si hubo al menos una coincidencia real
+            return [best_product] if best_product else None
