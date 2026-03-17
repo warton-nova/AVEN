@@ -1,9 +1,10 @@
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 from dotenv import load_dotenv
 
 from app.core.llm_client import LLMClient
 from app.core.prompt_loader import PromptLoader
-from app.core.chat_engine import ChatEngine
+from app.core.chat_engine_alfa import ChatEngine
 
 from app.core import engine_manager
 
@@ -47,3 +48,14 @@ app.include_router(system_router)
 app.include_router(chat_router)
 app.include_router(event_router)
 app.include_router(products_router)
+
+
+# -------------------------
+# Servir Web (Frontend)
+# -------------------------
+
+app.mount(
+    "/web",
+    StaticFiles(directory="web", html=True),
+    name="web"
+)

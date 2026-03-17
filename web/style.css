@@ -1,0 +1,57 @@
+body{
+    font-family:Arial;
+    margin:40px;
+}
+
+img{
+    width:150px;
+    margin:10px;
+    cursor:pointer;
+}
+
+#chatBox{
+    border:1px solid #ccc;
+    padding:10px;
+    min-height:150px;
+    margin-top:20px;
+}
+
+#categories{
+    display:flex;
+    flex-wrap:wrap;
+    gap:20px;
+}
+
+.category-card{
+    text-align:center;
+    cursor:pointer;
+}
+
+.category-card img{
+    width:120px;
+    display:block;
+}
+
+.category-card span{
+    display:block;
+    margin-top:5px;
+    font-weight:bold;
+}
+
+#chatBox{
+    border:1px solid #ccc;
+    height:200px;
+    overflow-y:auto;
+    padding:10px;
+    margin-bottom:10px;
+}
+
+#chatInput{
+    display:flex;
+    gap:10px;
+}
+
+#messageInput{
+    flex:1;
+    padding:8px;
+}
