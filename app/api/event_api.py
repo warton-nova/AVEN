@@ -1,37 +1,172 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
+from typing import Optional, List
+import json
+import os
+from collections import Counter
+import urllib.parse
 
-from app.core import engine_manager
+# Importamos el grafo, la base de datos y la memoria
+from app.core.graph_builder import app_workflow, db_path
+from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+
+# --- IMPORTACIONES DE TU BUSCADOR ---
+from app.services.catalog.product_search import ProductSearch
+from app.services.catalog.catalog_loader import CatalogLoader
 
 router = APIRouter()
-
 
 class EventRequest(BaseModel):
     user_id: str
     type: str
-    product_id: str | None = None
-    category: str | None = None
-
+    category: Optional[str] = None
+    product_id: Optional[str] = None
+    product_name: Optional[str] = None
 
 @router.post("/event")
-def event(req: EventRequest):
+async def handle_event(req: EventRequest):
+    print(f"DEBUG: Evento {req.type} para usuario {req.user_id}")
+    try:
+        async with AsyncSqliteSaver.from_conn_string(db_path) as memory:
+            app_bot = app_workflow.compile(checkpointer=memory)
+            config = {"configurable": {"thread_id": req.user_id}}
+            
+            # 1. Recuperar estado actual del usuario
+            state = await app_bot.aget_state(config)
+            current_cart = state.values.get("cart", []) if state.values else []
 
-    engine = engine_manager.engine
+            # 2. Preparar buscador y catálogo
+            loader = CatalogLoader()
+            productos_full = loader.get_all_products()
+            buscador_pro = ProductSearch(productos_full)
 
-    if req.type == "product_click":
-        response = engine.ask(
-            f"El usuario hizo clic en el producto {req.product_id}. Explicale el producto y preguntale si quiere comprar."
-        )
-        return {
-            "response": response
-        }
+            # --- CASO 1: CLICK EN CATEGORÍA ---
+            if req.type == "category_click":
+                cat = req.category or "esta sección"
+                res_text = f"¡Excelente elección! La sección de **{cat}** tiene productos de alta calidad. ¿Buscas algo específico aquí?"
+                await app_bot.aupdate_state(config, {"messages": [{"role": "assistant", "content": res_text}]})
+                return {"status": "success", "response": res_text}
+            
+            # --- CASO 2: CLICK EN PRODUCTO (DETALLES) ---
+            elif req.type == "product_click":
+                p_info = None
+                if req.product_id:
+                    p_info = next((p for p in productos_full if str(p.get("id")) == str(req.product_id)), None)
+                
+                if not p_info and req.product_name:
+                    res = buscador_pro.search(req.product_name)
+                    p_info = res[0] if res else None
 
-    if req.type == "category_click":
-        response = engine.ask(
-            f"El usuario está viendo productos de la categoría {req.category}. Recomienda los mejores."
-        )
-        return {"response": response}
+                nombre = p_info.get('nombre', 'Producto') if p_info else "Producto"
+                desc = p_info.get('descripcion', 'Insumo odontológico de alta calidad.') if p_info else ""
+                marca = p_info.get('marca', 'Genérica') if p_info else ""
+                precio = p_info.get('precio', 'Consultar') if p_info else ""
 
-    return {
-        "status": "ok"
-    }
+                res_text = (
+                    f"🔍 **Detalles de: {nombre}**\n\n"
+                    f"📝 {desc}\n"
+                    f"🏢 **Marca:** {marca}\n"
+                    f"💰 **Precio unitario:** ${precio}\n\n"
+                    "¡Puedes sumarlo a tu pedido con el botón **(+)**!"
+                )
+                await app_bot.aupdate_state(config, {"messages": [{"role": "assistant", "content": f"Viendo detalles de {nombre}"}]})
+                return {"status": "success", "response": res_text}
+
+            # --- CASO 3: AGREGAR AL CARRITO ---
+            elif req.type == "add_to_cart":
+                product_name = req.product_name or "Producto"
+                current_cart.append(product_name)
+                
+                conteo = Counter(current_cart)
+                lineas = []
+                total = 0
+                texto_wa = "¡Hola! Este es mi pedido:\n\n"
+
+                for nombre, cant in conteo.items():
+                    res = buscador_pro.search(nombre)
+                    p_data = res[0] if res else None
+                    precio = float(p_data.get("precio", 0)) if p_data else 0
+                    sub = precio * cant
+                    total += sub
+                    
+                    p_f = int(precio) if precio % 1 == 0 else precio
+                    lineas.append(f"• {cant}x {nombre} | ${p_f} c/u")
+                    texto_wa += f"- {cant}x {nombre} (Sub: ${int(sub) if sub % 1 == 0 else sub})\n"
+
+                total_f = int(total) if total % 1 == 0 else round(total, 2)
+                texto_wa += f"\n*TOTAL: ${total_f}*"
+                
+                link_whatsapp = f"https://wa.me/5493513590425?text={urllib.parse.quote(texto_wa)}"
+
+                res_text = (
+                    f"✅ **{product_name}** agregado.\n\n"
+                    f"**Tu pedido actual:**\n" + 
+                    "\n".join(lineas) + 
+                    f"\n\n**TOTAL: ${total_f}**\n"
+                    "¿Necesitás algo más o lo enviamos?"
+                )
+
+                await app_bot.aupdate_state(config, {
+                    "cart": current_cart,
+                    "messages": [{"role": "assistant", "content": res_text}]
+                })
+                
+                return {
+                    "status": "success", 
+                    "response": res_text,
+                    "action": {
+                        "type": "open_whatsapp",
+                        "url": link_whatsapp,
+                        "count": len(current_cart)
+                    }
+                }
+
+            # --- CASO 4: VER CARRITO (BOTÓN AZUL) ---
+            elif req.type == "view_cart":
+                if not current_cart:
+                    return {
+                        "status": "success", 
+                        "response": "Tu pedido está vacío todavía. ¡Podés elegir productos del catálogo para empezar!",
+                        "action": {"type": "clear_cart"} 
+                    }
+                
+                conteo = Counter(current_cart)
+                lineas = []
+                total = 0
+                texto_wa = "¡Hola! Este es mi pedido:\n\n"
+
+                for nombre, cant in conteo.items():
+                    res = buscador_pro.search(nombre)
+                    p_data = res[0] if res else None
+                    precio = float(p_data.get("precio", 0)) if p_data else 0
+                    sub = precio * cant
+                    total += sub
+                    
+                    p_f = int(precio) if precio % 1 == 0 else precio
+                    lineas.append(f"• {cant}x {nombre} | ${p_f} c/u")
+                    texto_wa += f"- {cant}x {nombre} (Sub: ${int(sub) if sub % 1 == 0 else sub})\n"
+
+                total_f = int(total) if total % 1 == 0 else round(total, 2)
+                texto_wa += f"\n*TOTAL: ${total_f}*"
+                
+                link_whatsapp = f"https://wa.me/5493513590425?text={urllib.parse.quote(texto_wa)}"
+                
+                res_text = (
+                    f"📝 **Resumen de tu pedido:**\n\n" + 
+                    "\n".join(lineas) + 
+                    f"\n\n**TOTAL: ${total_f}**"
+                )
+                
+                return {
+                    "status": "success", 
+                    "response": res_text,
+                    "action": {
+                        "type": "open_whatsapp",
+                        "url": link_whatsapp,
+                        "count": len(current_cart)
+                    }
+                }
+
+    except Exception as e:
+        print(f"❌ Error en event_api: {e}")
+        return {"status": "error", "message": str(e)}

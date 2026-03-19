@@ -1,4 +1,9 @@
+import os
+from dotenv import load_dotenv
 from openai import OpenAI
+# 1. Cargamos el .env (fundamental para la API KEY)
+load_dotenv()
+
 
 class LLMClient:
 

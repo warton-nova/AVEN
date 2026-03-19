@@ -6,7 +6,7 @@ class ProductSearch:
         self.categories = {p["categoria"].lower() for p in products}
 
     def search(self, query):
-        print(".d> search")
+        #print(".d> search")
         query_clean = re.sub(r'[.,!?]', '', query.lower())
         query_words = query_clean.split()
 
@@ -28,12 +28,12 @@ class ProductSearch:
 
 
     def search_by_category(self, categoria):
-        print(".d> search_by_category")
+        #print(".d> search_by_category")
         return [p for p in self.products if p["categoria"].lower() == categoria.lower()]
 
 
     def search_by_use(self, query):
-        print(".d> search_by_use")
+        #print(".d> search_by_use")
         results = []
         # Normalización básica de plurales para la duda del usuario
         query_words = [w.rstrip("s") for w in query.split()]
@@ -47,7 +47,7 @@ class ProductSearch:
 
 
     def search_by_keyword(self, keyword):
-        print(".d> search_by_keyword")
+        #print(".d> search_by_keyword")
         results = []
 
         stopwords = {
@@ -100,7 +100,7 @@ class ProductSearch:
             if score > 0:
                 p["temp_score"] = score
                 results.append(p)
-                print(f".d:: {p['nombre']} sumó {score} puntos")
+                #print(f".d> search_by_keyword: {p['nombre']} sumó {score} puntos")
 
         if not results:
             return []

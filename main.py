@@ -1,67 +1,74 @@
 import sys
 import os
+import asyncio
 from dotenv import load_dotenv
 
-# Verificación de identidad de desarrollador
+# Importamos el workflow y la ruta de la DB desde tu builder
+from app.core.graph_builder import app_workflow, db_path
+from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
-# Importamos los cargadores de recursos
-from app.core.llm_client import LLMClient
-from app.core.prompt_loader import PromptLoader
-
-def iniciar_asistente():
-    # 1. Cargar configuración y recursos una sola vez
+async def iniciar_asistente():
+    # 1. Cargar configuración
     load_dotenv()
-    loader = PromptLoader()
-    llm = LLMClient()
     
-    # Intentamos cargar la identidad base
-    try:
-        identity = loader.load("identity.txt")
-    except Exception as e:
-        print(f"⚠️ Alerta: No se pudo cargar identity.txt: {e}")
-        identity = "Eres un asistente amable."
-
-    # 2. Capturar la versión deseada (por defecto 'estable')
-    # Uso: python main.py [alfa | beta | estable]
+    # 2. Capturar la versión (Podés usar esto para cargar diferentes grafos en el futuro)
     version = sys.argv[1].lower() if len(sys.argv) > 1 else "estable"
-
     print(f"\n--- 🤖 SISTEMA AVEN: Iniciando modo [{version.upper()}] ---")
+    print(f"--- 💾 Memoria activa en: {os.path.basename(db_path)} ---")
 
-    # 3. Selección Dinámica de Motor
-    # Aquí importamos la clase ChatEngine según la versión elegida
-    try:
-        if version == "alfa":
-            from app.core.chat_engine_alfa import ChatEngine
-        elif version == "beta":
-            from app.core.chat_engine_beta import ChatEngine
-        elif version == "estable":
-            from app.core.chat_engine import ChatEngine
-        else:
-            print(f"❌ Error: La versión '{version}' no es válida.")
-            print("Opciones: alfa, beta, estable")
-            return
-
-        # 4. Instanciar y ejecutar el motor seleccionado
-        engine = ChatEngine(llm, identity)
+    # 3. Abrimos la conexión a la base de datos persistente
+    async with AsyncSqliteSaver.from_conn_string(db_path) as memory:
         
-        print(f"Osvi ({version}) está listo. Escribí 'salir' para terminar.\n")
+        # 4. Compilamos el bot con la memoria
+        app_bot = app_workflow.compile(checkpointer=memory)
+        
+        '''# ID de sesión fijo para la consola (podrías cambiarlo para probar chats nuevos)
+        config = {"configurable": {"thread_id": "usuario_consola_01"}}
+        print(f"\nOsvi ({version}) está listo. Escribí 'salir' para terminar.\n")'''
+
+        # En lugar de un ID fijo, pedimos un nombre o ID
+        cliente_id = input("Introduce ID de Cliente (ej: Juan o 1234): ")
+        config = {"configurable": {"thread_id": cliente_id}}
+        print(f"\nOsvi ({version}) hablando con {cliente_id}. 'salir' para terminar.\n")
 
         while True:
+            # El input de Python es sincrónico, lo usamos normal
             user_input = input("Cliente: ")
+            
             if user_input.lower() in ["salir", "exit", "quit"]:
                 break
-            
-            response = engine.ask(user_input)
-            print(f"\nOsvi: {response}\n")
 
-    except ImportError as e:
-        print(f"❌ Error crítico: No se encontró el archivo para la versión '{version}'.")
-        print(f"Detalle: {e}")
-    except Exception as e:
-        print(f"❌ Ocurrió un error inesperado: {e}")
+            # Preparamos la entrada para el grafo
+            inputs = {"messages": [{"role": "user", "content": user_input}]}
+            
+            print("\nOsvi pensando...", end="\r")
+
+            # 5. Ejecutamos el grafo de forma asíncrona
+            # Usamos astream para poder capturar la respuesta final
+            async for output in app_bot.astream(inputs, config=config):
+                for node_name, state_update in output.items():
+                    # Solo nos interesa mostrar el mensaje final del redactor/llm
+                    if "messages" in state_update:
+                        msg = state_update["messages"][-1]
+                        
+                        # Extraemos el contenido (robusto: dict o objeto)
+                        content = msg.content if hasattr(msg, 'content') else msg.get('content')
+                        
+                        # Verificamos que sea el Asistente el que habla
+                        is_ai = (hasattr(msg, 'type') and msg.type == 'ai') or \
+                                (isinstance(msg, dict) and msg.get('role') == 'assistant')
+                        
+                        if content and is_ai:
+                            # Imprimimos la respuesta final
+                            print(f"\nOsvi: {content}\n")
+
+    print("\n👋 Memoria guardada. ¡Hasta luego!")
 
 if __name__ == "__main__":
     try:
-        iniciar_asistente()
+        # En Python 3.13, asyncio.run es la forma estándar de iniciar
+        asyncio.run(iniciar_asistente())
     except KeyboardInterrupt:
         print("\n\n👋 Saliendo de AVEN... ¡Hasta luego!")
+    except Exception as e:
+        print(f"❌ Error inesperado: {e}")
