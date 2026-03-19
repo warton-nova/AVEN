@@ -8,9 +8,20 @@ env/
 ENV/
 .venv/
 
-# Python
+# Python archivos compilados
 __pycache__/
 *.py[cod]
+*.pyc
+*.pyo
+
+# Librerías instaladas
+site-packages/
+
+# Archivos de logs y temporales
+*.log
+*.sqlite
+*.sqlite3
+database.sqlite
 
 # VS Code (Opcional, guarda configuraciones de tu editor)
 .vscode/
