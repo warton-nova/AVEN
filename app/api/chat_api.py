@@ -106,7 +106,9 @@ async def clear_cart(req: ChatRequest):
                 "messages": [], # Limpia la memoria de la charla
                 "found_products": [],
                 "last_category": None
-            })
+            },
+            as_node="llm"
+        )
             
         return {"status": "success", "message": "Carrito e historial limpiados"}
     except Exception as e:

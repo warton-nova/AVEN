@@ -1,4 +1,14 @@
-const userId = "demo_user";
+// --- 1. LÓGICA DE IDENTIDAD AUTOMÁTICA ---
+let userId = localStorage.getItem("osvi_user_id");
+
+if (!userId) {
+    // Generamos un ID único para este navegador
+    userId = "u_" + Math.floor(Date.now() / 1000) + "_" + Math.random().toString(36).substring(2, 7);
+    localStorage.setItem("osvi_user_id", userId);
+    console.log("✨ Nueva sesión creada:", userId);
+} else {
+    console.log("👋 Sesión recuperada:", userId);
+}
 
 // Variables de control
 let lastCategoryClicked = "";

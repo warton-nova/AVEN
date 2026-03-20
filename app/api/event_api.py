@@ -44,7 +44,7 @@ async def handle_event(req: EventRequest):
             if req.type == "category_click":
                 cat = req.category or "esta sección"
                 res_text = f"¡Excelente elección! La sección de **{cat}** tiene productos de alta calidad. ¿Buscas algo específico aquí?"
-                await app_bot.aupdate_state(config, {"messages": [{"role": "assistant", "content": res_text}]})
+                await app_bot.aupdate_state(config, {"messages": [{"role": "assistant", "content": res_text}]}, as_node="llm")
                 return {"status": "success", "response": res_text}
             
             # --- CASO 2: CLICK EN PRODUCTO (DETALLES) ---
@@ -69,7 +69,7 @@ async def handle_event(req: EventRequest):
                     f"💰 **Precio unitario:** ${precio}\n\n"
                     "¡Puedes sumarlo a tu pedido con el botón **(+)**!"
                 )
-                await app_bot.aupdate_state(config, {"messages": [{"role": "assistant", "content": f"Viendo detalles de {nombre}"}]})
+                await app_bot.aupdate_state(config, {"messages": [{"role": "assistant", "content": f"Viendo detalles de {nombre}"}]}, as_node="llm")
                 return {"status": "success", "response": res_text}
 
             # --- CASO 3: AGREGAR AL CARRITO ---
@@ -109,7 +109,7 @@ async def handle_event(req: EventRequest):
                 await app_bot.aupdate_state(config, {
                     "cart": current_cart,
                     "messages": [{"role": "assistant", "content": res_text}]
-                })
+                }, as_node="llm")
                 
                 return {
                     "status": "success", 
