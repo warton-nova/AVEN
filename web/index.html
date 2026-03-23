@@ -95,7 +95,7 @@
     <h2>Asistente Osvi</h2>
 
     <div class="cart-actions">
-        <button id="btnViewCart" onclick="window.viewCart()" class="btn-action btn-blue">
+        <button id="btnViewCart" onclick="window.viewCart()" class="btn-action btn-blue" style="display: none;">
             🛒 Ver mi pedido
         </button>
         
@@ -120,6 +120,22 @@
         <button onclick="sendChat()" style="padding: 10px 25px; cursor: pointer; border-radius: 8px; border: none; background: #2c3e50; color: white; font-weight: bold;">
             Enviar
         </button>
+    </div>
+
+    <div id="customerModal" style="display:none; position:fixed; z-index:9999; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.7); align-items:center; justify-content:center;">
+        <div style="background:white; padding:25px; border-radius:15px; width:90%; max-width:400px; box-shadow:0 10px 30px rgba(0,0,0,0.3); font-family: sans-serif;">
+            <h3 style="margin:0 0 10px 0; color:#2c3e50; text-align:center;">🚚 Datos de Entrega</h3>
+            <p style="color:#7f8c8d; font-size:13px; text-align:center; margin-bottom:20px;">Completá tus datos para agendar el pedido.</p>
+            
+            <input type="text" id="modalName" placeholder="Nombre Completo" style="width:100%; padding:12px; margin-bottom:10px; border:1px solid #ddd; border-radius:8px; box-sizing:border-box;">
+            <input type="tel" id="modalPhone" placeholder="WhatsApp (ej: 1122334455)" style="width:100%; padding:12px; margin-bottom:10px; border:1px solid #ddd; border-radius:8px; box-sizing:border-box;">
+            <input type="email" id="modalEmail" placeholder="Email (ej: juan@mail.com)" style="width:100%; padding:12px; margin-bottom:10px; border:1px solid #ddd; border-radius:8px; box-sizing:border-box;">
+            <input type="text" id="modalAddress" placeholder="Dirección / Localidad" style="width:100%; padding:12px; margin-bottom:20px; border:1px solid #ddd; border-radius:8px; box-sizing:border-box;">
+            
+            <button id="btnModalSave" onclick="saveCustomerModal()" style="width:100%; padding:15px; background:#3498db; color:white; border:none; border-radius:8px; font-weight:bold; cursor:pointer; font-size:16px;">
+                Confirmar Datos 🚀
+            </button>
+        </div>
     </div>
 
     <script src="app.js"></script>

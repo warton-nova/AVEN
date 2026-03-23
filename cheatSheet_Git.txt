@@ -1,0 +1,32 @@
+Cheat Sheet de Git
+==================
+
+🚀 Flujo básico de trabajo
+--------------------------
+git status              → Ver estado actual
+git add .               → Agregar todos los cambios al staging
+git commit -m "mensaje" → Crear commit con descripción
+git push origin main    → Subir cambios a GitHub (rama main)
+
+📂 Manejo de ramas
+------------------
+git branch              → Listar ramas
+git checkout nombre     → Cambiar de rama
+git checkout -b nueva   → Crear y cambiar a rama nueva
+git merge otra-rama     → Fusionar otra rama en la actual
+git push origin nueva   → Subir rama nueva a GitHub
+
+🔄 Volver atrás
+---------------
+git log --oneline       → Ver historial de commits
+git checkout <id>       → Ir a un commit específico (modo lectura)
+git reset --hard <id>   → Volver definitivamente a un commit anterior
+git restore .           → Descartar cambios en archivos modificados
+git clean -fd           → Borrar archivos no versionados
+
+📌 Otros útiles
+---------------
+git diff                → Ver diferencias con el último commit
+git pull                → Traer cambios de GitHub
+git clone <url>         → Clonar un repo
+git remote -v           → Ver repositorios remotos configurados

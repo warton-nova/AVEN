@@ -22,6 +22,7 @@ class EventRequest(BaseModel):
     category: Optional[str] = None
     product_id: Optional[str] = None
     product_name: Optional[str] = None
+    customer_data: Optional[dict] = None  # <--- Datos del Modal de Registro
 
 @router.post("/event")
 async def handle_event(req: EventRequest):
@@ -80,7 +81,6 @@ async def handle_event(req: EventRequest):
                 conteo = Counter(current_cart)
                 lineas = []
                 total = 0
-                texto_wa = "¡Hola! Este es mi pedido:\n\n"
 
                 for nombre, cant in conteo.items():
                     res = buscador_pro.search(nombre)
@@ -91,13 +91,9 @@ async def handle_event(req: EventRequest):
                     
                     p_f = int(precio) if precio % 1 == 0 else precio
                     lineas.append(f"• {cant}x {nombre} | ${p_f} c/u")
-                    texto_wa += f"- {cant}x {nombre} (Sub: ${int(sub) if sub % 1 == 0 else sub})\n"
 
                 total_f = int(total) if total % 1 == 0 else round(total, 2)
-                texto_wa += f"\n*TOTAL: ${total_f}*"
                 
-                link_whatsapp = f"https://wa.me/5493513590425?text={urllib.parse.quote(texto_wa)}"
-
                 res_text = (
                     f"✅ **{product_name}** agregado.\n\n"
                     f"**Tu pedido actual:**\n" + 
@@ -116,24 +112,32 @@ async def handle_event(req: EventRequest):
                     "response": res_text,
                     "action": {
                         "type": "open_whatsapp",
-                        "url": link_whatsapp,
+                        "url": "", # El link se genera completo en view_cart
                         "count": len(current_cart)
                     }
                 }
 
-            # --- CASO 4: VER CARRITO (BOTÓN AZUL) ---
+            # --- CASO 4: VER CARRITO (RESUMEN FINAL + WHATSAPP) ---
             elif req.type == "view_cart":
                 if not current_cart:
                     return {
                         "status": "success", 
-                        "response": "Tu pedido está vacío todavía. ¡Podés elegir productos del catálogo para empezar!",
+                        "response": "🤖 **Tu carrito está vacío.**\n\n¡Elegí algo rico para empezar!",
                         "action": {"type": "clear_cart"} 
                     }
                 
+                # A. Datos del Cliente (Los 4 Fantásticos)
+                cust = req.customer_data or {}
+                nombre_c = cust.get("nombre", "Cliente")
+                tel_c = cust.get("telefono", "-")
+                email_c = cust.get("email", "-")
+                loc_c = cust.get("localidad", "-")
+
+                # B. Procesar productos para el resumen
                 conteo = Counter(current_cart)
-                lineas = []
+                lineas_chat = []
+                lineas_wa = []
                 total = 0
-                texto_wa = "¡Hola! Este es mi pedido:\n\n"
 
                 for nombre, cant in conteo.items():
                     res = buscador_pro.search(nombre)
@@ -143,18 +147,37 @@ async def handle_event(req: EventRequest):
                     total += sub
                     
                     p_f = int(precio) if precio % 1 == 0 else precio
-                    lineas.append(f"• {cant}x {nombre} | ${p_f} c/u")
-                    texto_wa += f"- {cant}x {nombre} (Sub: ${int(sub) if sub % 1 == 0 else sub})\n"
+                    lineas_chat.append(f"• {cant}x {nombre} | ${p_f} c/u")
+                    lineas_wa.append(f"• {cant}x {nombre} (${p_f} c/u)")
 
                 total_f = int(total) if total % 1 == 0 else round(total, 2)
-                texto_wa += f"\n*TOTAL: ${total_f}*"
                 
+                # C. Construir el mensaje de WhatsApp estructurado
+                texto_wa = (
+                    "--- NUEVO PEDIDO DE OSVI ---\n\n"
+                    f"CLIENTE: *{nombre_c}*\n"
+                    f"WHATSAPP: {tel_c}\n"
+                    f"EMAIL: {email_c}\n"
+                    f"ENTREGA EN: *{loc_c}*\n\n"
+                    f"----------------------------\n"
+                    "DETALLE DEL PEDIDO:\n" + "\n".join(lineas_wa) + "\n\n"
+                    "----------------------------\n"
+                    f"TOTAL A PAGAR: *${total_f}*"
+                )
+                
+                # Número de la tienda (ajustar si es necesario)
                 link_whatsapp = f"https://wa.me/5493513590425?text={urllib.parse.quote(texto_wa)}"
                 
+                # D. Respuesta visual para el chat
                 res_text = (
-                    f"📝 **Resumen de tu pedido:**\n\n" + 
-                    "\n".join(lineas) + 
-                    f"\n\n**TOTAL: ${total_f}**"
+                    f"📋 **RESUMEN DE ENTREGA**\n"
+                    f"👤 {nombre_c} | 📍 {loc_c}\n"
+                    f"📧 {email_c}\n"
+                    f"--- \n"
+                    f"🛒 **PRODUCTOS:**\n" + 
+                    "\n".join(lineas_chat) + 
+                    f"\n\n**TOTAL: ${total_f}**\n\n"
+                    f"💡 _¿Algo está mal?_ <button onclick='window.editCustomerData()' style='padding:4px 8px; font-size:11px; cursor:pointer; border-radius:4px; border:1px solid #ccc; background:#f9f9f9; font-weight:bold;'>✏️ Corregir mis datos</button>"
                 )
                 
                 return {

@@ -1,3 +1,4 @@
+from fastapi.responses import FileResponse
 import os
 import uvicorn
 from fastapi import FastAPI
@@ -13,6 +14,16 @@ app = FastAPI(
     version="2.0",
     description="Motor de IA con memoria persistente en SQLite"
 )
+
+# --- 3. SOLUCIÓN FAVICON (Agregalo aquí) ---
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon():
+    # Buscamos el archivo que copiaste en la carpeta web
+    favicon_path = os.path.join("web/images", "favicon.ico")
+    if os.path.exists(favicon_path):
+        return FileResponse(favicon_path)
+    return None # Si no existe, al menos no ensucia el log con 404
+# --------------------------------------------
 
 # ---------------------------------------------------------
 # IMPORTACIÓN DE ROUTERS (Tus controladores de la API)
