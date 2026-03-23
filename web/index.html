@@ -6,139 +6,74 @@
     <title>AVEN Demo Store - OLB Dental</title>
     <link rel="stylesheet" href="style.css">
     <link rel="icon" href="favicon.ico">
-    <style>
-        /* Estilos rápidos para el chat y botones */
-        #chatBox {
-            height: 300px;
-            overflow-y: auto;
-            border: 1px solid #ddd;
-            padding: 10px;
-            background: #f9f9f9;
-            margin-bottom: 10px;
-            display: flex;
-            flex-direction: column;
-        }
-        #chatBox p {
-            margin: 5px 0;
-            padding: 8px;
-            border-radius: 5px;
-            line-height: 1.4;
-        }
-
-        /* Contenedor de botones de acción */
-        .cart-actions {
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            align-items: flex-end;
-            margin-bottom: 15px;
-        }
-
-        /* Estilo base para todos los botones de acción */
-        .btn-action {
-            width: 240px; /* Un poco más ancho para que entre el texto largo */
-            padding: 12px 15px;
-            border: none;
-            border-radius: 25px;
-            cursor: pointer;
-            font-weight: bold;
-            text-align: center;
-            text-decoration: none;
-            font-family: sans-serif;
-            font-size: 14px;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-            transition: transform 0.2s, background-color 0.2s;
-            display: inline-block;
-        }
-
-        .btn-action:hover { 
-            transform: scale(1.03); 
-        }
-
-        /* Colores específicos */
-        .btn-blue { 
-            background: #3498db; 
-            color: white; 
-        }
-        
-        .btn-green { 
-            background: #25D366; 
-            color: white; 
-            display: none; /* Se activa desde JS */
-        }
-
-        .btn-red { 
-            background: #e74c3c; 
-            color: white; 
-            display: none; /* Se activa desde JS */
-        }
-
-        /* Ajustes de layout */
-        #categories { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
-        .category-card { cursor: pointer; border: 1px solid #eee; padding: 10px; border-radius: 10px; text-align: center; }
-        .category-card img { width: 50px; height: 50px; display: block; margin: 0 auto 5px; }
-    </style>
 </head>
 <body>
 
-    <h1>CATÁLOGO DE OLB DENTAL</h1>
+    <div class="app-container">
+        <main class="catalog-section">
+            <header>
+                <h1>OLB DENTAL</h1>
+                <div id="categories"></div>
+            </header>
+            
+            <hr>
+            
+            <section>
+                <h2>Productos</h2>
+                <div id="products"></div>
+            </section>
+        </main>
 
-    <div id="categories"></div>
+        <aside class="chat-section">
+            <div class="chat-header">
+                <h2>Asistente Osvi</h2>
+                <div class="cart-actions">
+                    <button id="btnViewCart" onclick="window.viewCart()" class="btn-action btn-blue" style="display: none;">
+                        🛒 Ver mi pedido
+                    </button>
+                    <a id="btnSendWhatsApp" href="#" target="_blank" class="btn-action btn-green" style="display: none;">
+                        🚀 Enviar Pedido WhatsApp
+                    </a>
+                    <button id="btnClearCart" class="btn-action btn-red" style="display: none;">
+                        🗑️ Vaciar Pedido
+                    </button>
+                </div>
+            </div>
 
-    <hr>
+            <div id="chatBox"></div>
 
-    <h2>Productos</h2>
-    <div id="products"></div>
-
-    <hr>
-
-    <h2>Asistente Osvi</h2>
-
-    <div class="cart-actions">
-        <button id="btnViewCart" onclick="window.viewCart()" class="btn-action btn-blue" style="display: none;">
-            🛒 Ver mi pedido
-        </button>
-        
-        <a id="btnSendWhatsApp" href="#" target="_blank" class="btn-action btn-green">
-            🚀 Enviar Pedido WhatsApp
-        </a>
-
-        <button id="btnClearCart" class="btn-action btn-red">
-            🗑️ Vaciar Pedido
-        </button>
+            <div id="chatInput">
+                <input type="text" id="messageInput" placeholder="Preguntale algo al asistente...">
+                <button onclick="sendChat()" id="sendBtn">Enviar</button>
+            </div>
+        </aside>
     </div>
 
-    <div id="chatBox"></div>
+    <div id="customerModal" style="display:none; position:fixed; z-index:9999; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.8); align-items:center; justify-content:center;">
+        <div class="modal-content">
+            <div id="modalFormView">
+                <h3 style="margin:0 0 10px 0; color:#2c3e50; text-align:center;">🚚 Datos de Entrega</h3>
+                <input type="text" id="modalName" placeholder="Nombre Completo">
+                <input type="tel" id="modalPhone" placeholder="WhatsApp (ej: 1122334455)">
+                <input type="email" id="modalEmail" placeholder="Email (ej: juan@mail.com)">
+                <input type="text" id="modalAddress" placeholder="Dirección / Localidad">
+                <button onclick="saveCustomerModal()" class="btn-confirm">Confirmar Datos 🚀</button>
+            </div>
 
-    <div id="chatInput" style="display: flex; gap: 10px; margin-top: 10px;">
-        <input 
-            type="text" 
-            id="messageInput" 
-            placeholder="Preguntale algo al asistente..." 
-            style="flex-grow: 1; padding: 12px; border-radius: 8px; border: 1px solid #ccc;"
-        >
-        <button onclick="sendChat()" style="padding: 10px 25px; cursor: pointer; border-radius: 8px; border: none; background: #2c3e50; color: white; font-weight: bold;">
-            Enviar
-        </button>
-    </div>
-
-    <div id="customerModal" style="display:none; position:fixed; z-index:9999; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.7); align-items:center; justify-content:center;">
-        <div style="background:white; padding:25px; border-radius:15px; width:90%; max-width:400px; box-shadow:0 10px 30px rgba(0,0,0,0.3); font-family: sans-serif;">
-            <h3 style="margin:0 0 10px 0; color:#2c3e50; text-align:center;">🚚 Datos de Entrega</h3>
-            <p style="color:#7f8c8d; font-size:13px; text-align:center; margin-bottom:20px;">Completá tus datos para agendar el pedido.</p>
-            
-            <input type="text" id="modalName" placeholder="Nombre Completo" style="width:100%; padding:12px; margin-bottom:10px; border:1px solid #ddd; border-radius:8px; box-sizing:border-box;">
-            <input type="tel" id="modalPhone" placeholder="WhatsApp (ej: 1122334455)" style="width:100%; padding:12px; margin-bottom:10px; border:1px solid #ddd; border-radius:8px; box-sizing:border-box;">
-            <input type="email" id="modalEmail" placeholder="Email (ej: juan@mail.com)" style="width:100%; padding:12px; margin-bottom:10px; border:1px solid #ddd; border-radius:8px; box-sizing:border-box;">
-            <input type="text" id="modalAddress" placeholder="Dirección / Localidad" style="width:100%; padding:12px; margin-bottom:20px; border:1px solid #ddd; border-radius:8px; box-sizing:border-box;">
-            
-            <button id="btnModalSave" onclick="saveCustomerModal()" style="width:100%; padding:15px; background:#3498db; color:white; border:none; border-radius:8px; font-weight:bold; cursor:pointer; font-size:16px;">
-                Confirmar Datos 🚀
-            </button>
+            <div id="modalSummaryView" style="display:none;">
+                <h3 style="margin:0 0 15px 0; color:#2c3e50; text-align:center;">📋 Resumen de tu Pedido</h3>
+                <div id="summaryContent" class="summary-box"></div>
+                <div style="display:flex; gap:10px;">
+                    <button onclick="window.editCustomerData()" class="btn-edit">✏️ Editar</button>
+                    <a id="btnFinalWhatsApp" href="#" class="btn-whatsapp-final">Enviar a WhatsApp ✅</a>
+                </div>
+                <p style="text-align:center; margin-top:15px;">
+                    <a href="javascript:void(0)" onclick="document.getElementById('customerModal').style.display='none'" style="color:#7f8c8d; font-size:12px;">Seguir comprando</a>
+                </p>
+            </div>
         </div>
     </div>
 
     <script src="app.js"></script>
-
 </body>
 </html>

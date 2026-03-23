@@ -15,14 +15,27 @@
     padding: 0;
 }
 
-body {
+body, html {
+    height: 100%;
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     background-color: var(--bg-light);
-    color: var(--text-dark);
-    line-height: 1.6;
-    padding: 20px;
-    max-width: 1200px;
-    margin: 0 auto;
+    overflow: hidden; /* Evita scroll doble en PC */
+}
+
+/* --- LAYOUT PRINCIPAL (FLEXBOX) --- */
+.app-container {
+    display: flex;
+    height: 100vh;
+    width: 100vw;
+}
+
+/* --- SECCIÓN CATÁLOGO (Izquierda) --- */
+.catalog-section {
+    flex: 1;
+    overflow-y: auto;
+    padding: 30px;
+    background: var(--white);
+    border-right: 1px solid #ddd;
 }
 
 h1, h2 {
@@ -39,49 +52,44 @@ hr {
     margin: 30px 0;
 }
 
-/* --- SECCIÓN CATEGORÍAS --- */
+/* --- CATEGORÍAS --- */
 #categories {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-    gap: 15px;
-    margin-bottom: 30px;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 12px;
 }
 
 .category-card {
-    background: var(--white);
+    background: var(--bg-light);
     border: 1px solid #eee;
     border-radius: 12px;
-    padding: 15px;
+    padding: 10px;
     text-align: center;
     cursor: pointer;
-    transition: all 0.3s ease;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    transition: all 0.2s;
 }
 
 .category-card:hover {
-    transform: translateY(-5px);
+    transform: translateY(-3px);
     border-color: var(--secondary-color);
-    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
 }
 
 .category-card img {
-    width: 60px;
-    height: 60px;
+    width: 45px;
+    height: 45px;
     object-fit: contain;
-    margin-bottom: 10px;
+    margin-bottom: 5px;
 }
 
 .category-card span {
-    display: block;
-    font-size: 0.9rem;
+    font-size: 0.8rem;
     font-weight: bold;
-    color: var(--primary-color);
 }
 
-/* --- SECCIÓN PRODUCTOS --- */
+/* --- PRODUCTOS (Imágenes Controladas) --- */
 #products {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
     gap: 20px;
 }
 
@@ -90,142 +98,131 @@ hr {
     border-radius: 12px;
     padding: 15px;
     text-align: center;
-    box-shadow: 0 4px 6px rgba(0,0,0,0.05);
-    transition: transform 0.2s;
     border: 1px solid #efefef;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
+    transition: transform 0.2s;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.03);
 }
 
-.product-card:hover {
-    transform: scale(1.02);
+.product-card img {
+    height: 110px; /* Tamaño fijo para que no sean gigantes */
+    width: 100%;
+    object-fit: contain;
+    margin-bottom: 10px;
 }
 
 .product-card h4 {
-    font-size: 1rem;
-    margin: 10px 0;
-    color: var(--primary-color);
-    height: 40px; /* Alineación de títulos */
+    font-size: 0.9rem;
+    height: 35px;
     overflow: hidden;
+    margin-bottom: 5px;
 }
 
-.product-card p {
-    color: var(--secondary-color);
-    font-size: 1.1rem;
-    font-weight: bold;
-    margin-bottom: 15px;
+/* --- SECCIÓN CHAT (Derecha) --- */
+.chat-section {
+    width: 400px;
+    background: #f8f9fa;
+    display: flex;
+    flex-direction: column;
+    padding: 20px;
+    border-left: 1px solid #ddd;
 }
 
-.btn-add {
-    background-color: var(--secondary-color);
-    color: white;
-    border: none;
-    padding: 10px;
-    border-radius: 8px;
-    cursor: pointer;
-    font-weight: bold;
-    transition: background 0.3s;
-}
-
-.btn-add:hover {
-    background-color: #2980b9;
-}
-
-/* --- ASISTENTE Y CHAT --- */
-#chatBox {
-    height: 350px;
-    overflow-y: auto;
-    border: 1px solid #e0e0e0;
-    padding: 15px;
-    background: #fff;
-    border-radius: 12px;
-    margin-bottom: 15px;
-    box-shadow: inset 0 2px 4px rgba(0,0,0,0.05);
-}
-
-#chatBox p {
-    margin-bottom: 10px;
-    padding: 10px 15px;
-    border-radius: 15px;
-    max-width: 85%;
-    font-size: 0.95rem;
-}
-
-/* Burbujas de chat */
-#chatBox p:contains("👤") {
-    background-color: #e1f5fe;
-    align-self: flex-end;
-    border-bottom-right-radius: 2px;
-}
-
-#chatBox p:contains("🤖") {
-    background-color: #f1f0f0;
-    align-self: flex-start;
-    border-bottom-left-radius: 2px;
-}
-
-/* --- BOTONES DE ACCIÓN (CARRITO) --- */
 .cart-actions {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    align-items: flex-end;
-    margin-bottom: 20px;
+    gap: 8px;
+    margin-bottom: 15px;
 }
 
 .btn-action {
-    width: 250px;
-    padding: 14px;
+    width: 100%;
+    padding: 12px;
+    border-radius: 25px;
     border: none;
-    border-radius: 30px;
-    cursor: pointer;
     font-weight: bold;
-    text-align: center;
-    text-decoration: none;
-    font-size: 14px;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.15);
-    transition: all 0.3s ease;
+    cursor: pointer;
+    font-size: 13px;
+    box-shadow: 0 3px 6px rgba(0,0,0,0.1);
 }
 
 .btn-blue { background: var(--secondary-color); color: white; }
-.btn-green { background: var(--success-color); color: white; display: none; }
-.btn-red { background: var(--danger-color); color: white; display: none; }
+.btn-green { background: var(--success-color); color: white; text-decoration: none; text-align: center;}
+.btn-red { background: var(--danger-color); color: white; }
 
-.btn-action:hover {
-    transform: translateY(-2px);
-    filter: brightness(1.1);
+#chatBox {
+    flex-grow: 1;
+    background: white;
+    border-radius: 12px;
+    padding: 15px;
+    overflow-y: auto;
+    border: 1px solid #eee;
+    margin-bottom: 15px;
+    display: flex;
+    flex-direction: column;
 }
 
-/* --- INPUT DE CHAT --- */
+#chatBox p {
+    margin-bottom: 12px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 0.9rem;
+    line-height: 1.4;
+    max-width: 90%;
+}
+
+/* --- INPUT --- */
 #chatInput {
     display: flex;
-    gap: 10px;
-    background: white;
-    padding: 10px;
-    border-radius: 12px;
-    box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+    gap: 8px;
 }
 
-#messageInput {
+#chatInput input {
     flex-grow: 1;
-    border: 1px solid #ddd;
     padding: 12px;
     border-radius: 8px;
-    outline: none;
+    border: 1px solid #ddd;
 }
 
-#messageInput:focus {
-    border-color: var(--secondary-color);
+#chatInput button {
+    padding: 0 20px;
+    background: var(--primary-color);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: bold;
 }
 
-/* Responsividad básica */
-@media (max-width: 600px) {
-    .btn-action {
-        width: 100%;
-        align-items: center;
-    }
-    .cart-actions {
-        align-items: stretch;
-    }
+/* --- MODAL ESTILOS --- */
+.modal-content {
+    background:white; 
+    padding:25px; 
+    border-radius:15px; 
+    width:95%; 
+    max-width:450px;
+}
+
+.modal-content input {
+    width:100%; 
+    padding:12px; 
+    margin-bottom:10px; 
+    border:1px solid #ddd; 
+    border-radius:8px;
+}
+
+.btn-confirm { width:100%; padding:15px; background:#3498db; color:white; border:none; border-radius:8px; font-weight:bold; cursor:pointer;}
+.summary-box { background:#f9f9f9; padding:15px; border-radius:8px; border:1px solid #eee; margin-bottom:15px; font-size:14px; }
+.btn-edit { flex:1; padding:12px; background:#bdc3c7; color:white; border:none; border-radius:8px; font-weight:bold; cursor:pointer;}
+.btn-whatsapp-final { flex:2; text-decoration:none; text-align:center; padding:12px; background:#25d366; color:white; border:none; border-radius:8px; font-weight:bold; }
+
+/* --- RESPONSIVIDAD (MÓVIL) --- */
+@media (max-width: 850px) {
+    body, html { overflow: auto; }
+    .app-container { flex-direction: column; height: auto; }
+    .chat-section { width: 100%; height: 600px; }
+    .catalog-section { border-right: none; }
+    #products { grid-template-columns: repeat(2, 1fr); }
 }

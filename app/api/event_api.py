@@ -129,7 +129,7 @@ async def handle_event(req: EventRequest):
                 # A. Datos del Cliente (Los 4 Fantásticos)
                 cust = req.customer_data or {}
                 nombre_c = cust.get("nombre", "Cliente")
-                tel_c = cust.get("telefono", "-")
+                tel_c = cust.get("telefono", "-")  # <--- CORREGIDO
                 email_c = cust.get("email", "-")
                 loc_c = cust.get("localidad", "-")
 
@@ -156,7 +156,7 @@ async def handle_event(req: EventRequest):
                 texto_wa = (
                     "--- NUEVO PEDIDO DE OSVI ---\n\n"
                     f"CLIENTE: *{nombre_c}*\n"
-                    f"WHATSAPP: {tel_c}\n"
+                    f"WHATSAPP: *{tel_c}*\n"  # <--- INCLUIDO EN WA
                     f"EMAIL: {email_c}\n"
                     f"ENTREGA EN: *{loc_c}*\n\n"
                     f"----------------------------\n"
@@ -165,14 +165,14 @@ async def handle_event(req: EventRequest):
                     f"TOTAL A PAGAR: *${total_f}*"
                 )
                 
-                # Número de la tienda (ajustar si es necesario)
+                # Número de la tienda
                 link_whatsapp = f"https://wa.me/5493513590425?text={urllib.parse.quote(texto_wa)}"
                 
-                # D. Respuesta visual para el chat
+                # D. Respuesta visual para el chat (Incluyendo el Teléfono)
                 res_text = (
                     f"📋 **RESUMEN DE ENTREGA**\n"
-                    f"👤 {nombre_c} | 📍 {loc_c}\n"
-                    f"📧 {email_c}\n"
+                    f"👤 {nombre_c} | 📞 {tel_c}\n"  # <--- CORREGIDO: SE VE EN EL CHAT
+                    f"📍 {loc_c} | 📧 {email_c}\n"
                     f"--- \n"
                     f"🛒 **PRODUCTOS:**\n" + 
                     "\n".join(lineas_chat) + 
