@@ -79,7 +79,8 @@ async def handle_event(req: EventRequest):
                 current_cart.append(product_name)
                 
                 conteo = Counter(current_cart)
-                lineas = []
+                lineas_chat = []
+                lineas_wa = []
                 total = 0
 
                 for nombre, cant in conteo.items():
@@ -88,16 +89,24 @@ async def handle_event(req: EventRequest):
                     precio = float(p_data.get("precio", 0)) if p_data else 0
                     sub = precio * cant
                     total += sub
-                    
                     p_f = int(precio) if precio % 1 == 0 else precio
-                    lineas.append(f"• {cant}x {nombre} | ${p_f} c/u")
+                    lineas_chat.append(f"• {cant}x {nombre} | ${p_f} c/u")
+                    lineas_wa.append(f"• {cant}x {nombre} (${p_f} c/u)")
 
                 total_f = int(total) if total % 1 == 0 else round(total, 2)
                 
+                # --- GENERAMOS EL LINK PARA EL BOTÓN VERDE ---
+                cust = req.customer_data or {}
+                n_c = cust.get("nombre", "Cliente")
+                t_c = cust.get("telefono", "-")
+                l_c = cust.get("localidad", "-")
+                
+                texto_wa = f"--- NUEVO PEDIDO ---\n\nCLIENTE: *{n_c}*\nTEL: *{t_c}*\n\nDETALLE:\n" + "\n".join(lineas_wa) + f"\n\nTOTAL: *${total_f}*"
+                link_whatsapp = f"https://wa.me/5493513590425?text={urllib.parse.quote(texto_wa)}"
+                
                 res_text = (
                     f"✅ **{product_name}** agregado.\n\n"
-                    f"**Tu pedido actual:**\n" + 
-                    "\n".join(lineas) + 
+                    f"**Tu pedido actual:**\n" + "\n".join(lineas_chat) + 
                     f"\n\n**TOTAL: ${total_f}**\n"
                     "¿Necesitás algo más o lo enviamos?"
                 )
@@ -112,7 +121,7 @@ async def handle_event(req: EventRequest):
                     "response": res_text,
                     "action": {
                         "type": "open_whatsapp",
-                        "url": "", # El link se genera completo en view_cart
+                        "url": link_whatsapp, # <--- AHORA YA NO VA VACÍO
                         "count": len(current_cart)
                     }
                 }
