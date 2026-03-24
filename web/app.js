@@ -109,6 +109,7 @@ window.editCustomerData = function() {
 function handleAction(result, eventType) {
     const action = result.action || {};
 
+    // CASO A: Resumen en el Modal (Aquí es donde el usuario confirma y envía)
     if (eventType === "view_cart") {
         document.getElementById("modalFormView").style.display = "none";
         document.getElementById("modalSummaryView").style.display = "block";
@@ -119,31 +120,27 @@ function handleAction(result, eventType) {
             summaryBox.innerHTML = result.response.replace(/\n/g, "<br>");
         }
 
+        // Este es el ÚNICO botón de WhatsApp que ahora importa
         const btnFinalWA = document.getElementById("btnFinalWhatsApp");
         if (btnFinalWA && action.url) {
             btnFinalWA.href = action.url;
         }
-        return;
+        return; 
     }
 
+    // CASO B: Al agregar productos, solo mostramos los botones de control
     if (action.type === "open_whatsapp") {
-        const btnWA = document.getElementById("btnSendWhatsApp");
         const btnClear = document.getElementById("btnClearCart");
         const btnBlue = document.getElementById("btnViewCart");
 
-        if (btnWA) {
-            btnWA.href = action.url;
-            btnWA.style.display = "block";
-            btnWA.innerText = `🚀 Enviar Pedido (${action.count})`;
-        }
         if (btnClear) btnClear.style.display = "block";
         if (btnBlue) btnBlue.style.display = "block";
     }
 
+    // CASO C: Limpieza
     if (action.type === "clear_cart") {
-        document.getElementById("btnSendWhatsApp").style.display = "none";
-        document.getElementById("btnClearCart").style.display = "none";
-        document.getElementById("btnViewCart").style.display = "none";
+        if(document.getElementById("btnClearCart")) document.getElementById("btnClearCart").style.display = "none";
+        if(document.getElementById("btnViewCart")) document.getElementById("btnViewCart").style.display = "none";
     }
 }
 
@@ -157,17 +154,19 @@ function showMessage(text) {
 }
 
 window.addToCart = function(id, name) {
+    // Feedback visual inmediato: mostrar botones de gestión
     const btnBlue = document.getElementById("btnViewCart");
-    if (btnBlue) btnBlue.style.display = "block";
-
     const btnClear = document.getElementById("btnClearCart");
+    
+    if (btnBlue) btnBlue.style.display = "block";
     if (btnClear) btnClear.style.display = "block";
 
     sendEvent({
         user_id: userId,
         type: "add_to_cart",
         product_id: id,
-        product_name: name
+        product_name: name,
+        customer_data: customerData // Enviamos esto para que el servidor calcule el link preventivamente
     });
 };
 
@@ -245,10 +244,31 @@ window.loadProductsByCategory = async function(cat) {
 // --- 5. INICIALIZACIÓN ---
 
 document.addEventListener("DOMContentLoaded", () => {
+    // A. Cargar Categorías
     fetch("/products")
         .then(res => res.json())
         .then(data => renderCategories(data.products));
 
+    // B. CHEQUEAR CARRITO EXISTENTE AL ENTRAR
+    fetch(`/cart_status/${userId}`)
+        .then(res => res.json())
+        .then(data => {
+            if (data.status === "has_items") {
+                // Si el servidor dice que hay items, mostramos los botones
+                const btnWA = document.getElementById("btnSendWhatsApp");
+                const btnClear = document.getElementById("btnClearCart");
+                const btnBlue = document.getElementById("btnViewCart");
+
+                if (btnWA) {
+                    btnWA.style.display = "block";
+                    btnWA.innerText = `🚀 Enviar Pedido (${data.count})`;
+                }
+                if (btnClear) btnClear.style.display = "block";
+                if (btnBlue) btnBlue.style.display = "block";
+            }
+        });
+
+    // C. Listeners de teclado y botones
     const input = document.getElementById("messageInput");
     if (input) {
         input.addEventListener("keypress", (e) => { if (e.key === "Enter") sendChat(); });

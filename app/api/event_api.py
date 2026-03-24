@@ -202,3 +202,30 @@ async def handle_event(req: EventRequest):
     except Exception as e:
         print(f"❌ Error en event_api: {e}")
         return {"status": "error", "message": str(e)}
+
+
+@router.get("/cart_status/{user_id}")
+async def get_cart_status(user_id: str):
+    try:
+        async with AsyncSqliteSaver.from_conn_string(db_path) as memory:
+            app_bot = app_workflow.compile(checkpointer=memory)
+            config = {"configurable": {"thread_id": user_id}}
+            state = await app_bot.aget_state(config)
+            
+            current_cart = state.values.get("cart", []) if state.values else []
+            
+            if not current_cart:
+                return {"status": "empty", "count": 0}
+
+            # Si hay algo, devolvemos la acción para que el JS dibuje los botones
+            return {
+                "status": "has_items",
+                "count": len(current_cart),
+                "action": {
+                    "type": "open_whatsapp",
+                    "count": len(current_cart)
+                    # El link se generará cuando el usuario haga click o ver carrito
+                }
+            }
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
