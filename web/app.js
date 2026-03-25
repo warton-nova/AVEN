@@ -13,8 +13,9 @@ const saveCustomerData = () => localStorage.setItem("osvi_customer_data", JSON.s
 
 let lastCategoryClicked = "";
 
-// --- 2. COMUNICACIÓN Y CHAT ---
 
+// --- 2. COMUNICACIÓN Y CHAT ---
+// Nota: Usar "/chat" es correcto. El navegador completará la URL de Render automáticamente.
 async function sendChat() {
     const input = document.getElementById("messageInput");
     const text = input.value.trim();
@@ -24,6 +25,7 @@ async function sendChat() {
     input.value = "";
     
     try {
+        // Al usar "/chat", se conecta automáticamente a https://aven-u7bi.onrender.com/chat
         const response = await fetch("/chat", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -35,6 +37,7 @@ async function sendChat() {
         console.error("Error en chat:", err);
     }
 }
+
 
 async function sendEvent(payload) {
     try {
@@ -55,6 +58,7 @@ async function sendEvent(payload) {
         console.error("❌ Error en el evento:", error);
     }
 }
+
 
 // --- 3. UI, MODAL Y CARRITO ---
 
@@ -195,6 +199,7 @@ async function clearCartRequest() {
     } catch (error) { console.error("Error al vaciar:", error); }
 }
 
+
 // --- 4. PRODUCTOS Y CATEGORÍAS ---
 
 function renderProducts(products) {
@@ -206,8 +211,10 @@ function renderProducts(products) {
         const nombre = p.nombre || "Producto";
         const precio = p.precio || "0";
         
+        // Ajuste para asegurar que las imágenes siempre lleven el prefijo /web/
         let imgSrc = p.imagen || p.image || p.img || "product.jpg";
         if (!imgSrc.startsWith('http')) {
+            // Limpiamos la ruta y forzamos que pase por la carpeta montada /web/
             const cleanPath = imgSrc.replace('images/', '').replace('/web/', '');
             imgSrc = `/web/images/${cleanPath}`;
         }
@@ -225,6 +232,7 @@ function renderProducts(products) {
         productsDiv.appendChild(card);
     });
 }
+
 
 function renderCategories(products) {
     const categoriesDiv = document.getElementById("categories");

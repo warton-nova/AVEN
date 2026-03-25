@@ -1,12 +1,11 @@
-from fastapi.responses import FileResponse
 import os
 import uvicorn
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from dotenv import load_dotenv
 
 # Importamos la instancia de supabase desde el nuevo archivo database.py
-# Esto evita el error de Importación Circular (Circular Import)
 from database import supabase
 
 # --- 1. CARGA DE VARIABLES ---
@@ -34,7 +33,6 @@ async def favicon():
     return None
 
 # --- 4. IMPORTACIÓN DE ROUTERS ---
-# Al importar supabase desde database.py en los routers, ya no habrá conflictos
 from app.api.system_api import router as system_router
 from app.api.chat_api import router as chat_router
 from app.api.event_api import router as event_router
@@ -46,15 +44,24 @@ app.include_router(chat_router, tags=["Chat"])
 app.include_router(event_router, tags=["Eventos"])
 app.include_router(products_router, tags=["Catálogo"])
 
-# --- 5. SERVIR FRONTEND (Archivos Estáticos) ---
+# --- 5. SERVIR FRONTEND (Archivos Estáticos y Ruta Raíz) ---
+
+# Verificamos si la carpeta 'web' existe para evitar errores en el despliegue
 if os.path.exists("web"):
-    app.mount(
-        "/web",
-        StaticFiles(directory="web", html=True),
-        name="web"
-    )
-    print("--- 🌐 Frontend detectado y montado en /web ---")
+    # Montamos la carpeta para que se pueda acceder a /web/style.css, /web/app.js, etc.
+    app.mount("/web", StaticFiles(directory="web"), name="web")
+    
+    # RUTA RAÍZ: Esta es la que hace que al entrar a la URL se vea tu página
+    @app.get("/", include_in_schema=False)
+    async def read_index():
+        return FileResponse(os.path.join("web", "index.html"))
+        
+    print("--- 🌐 Frontend montado: Acceso en la raíz '/' y archivos en '/web' ---")
 else:
+    # Ruta de emergencia si no encuentra la carpeta
+    @app.get("/", include_in_schema=False)
+    async def root_fallback():
+        return {"status": "AVEN API running ok", "warning": "Carpeta 'web' no encontrada"}
     print("--- ⚠️ Advertencia: No se encontró la carpeta 'web' ---")
 
 # --- 6. INICIO DEL SERVIDOR ---
@@ -62,5 +69,5 @@ print("\n--- ✅ MOTOR LANGGRAPH INICIALIZADO: [VERSIÓN ASÍNCRONA] ---")
 print("--- 🚀 Servidor listo para recibir mensajes ---\n")
 
 if __name__ == "__main__":
-    # Ejecutamos Uvicorn
+    # Ejecutamos Uvicorn (Render usará el comando de su dashboard, esto es para local)
     uvicorn.run(app, host="0.0.0.0", port=8000)
