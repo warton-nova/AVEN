@@ -18,6 +18,7 @@ router = APIRouter()
 class ChatRequest(BaseModel):
     user_id: str
     message: str
+    customer_data: dict = None
 
 # --- FUNCIÓN AUXILIAR: GENERAR LINK WHATSAPP ---
 def generar_link_pedido(cart_items: list) -> str:

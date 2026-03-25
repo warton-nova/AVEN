@@ -3,14 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>AVEN Demo Store - OLB Dental</title>
-    <!-- Agregamos /web/ para que FastAPI encuentre los archivos -->
+    <title>OLB Dental - Asistente Osvi</title>
     <link rel="stylesheet" href="/web/style.css">
     <link rel="icon" href="/web/favicon.ico">
 </head>
 <body>
 
     <div class="app-container">
+        <!-- SECCIÓN CATÁLOGO -->
         <main class="catalog-section">
             <header>
                 <h1>OLB DENTAL</h1>
@@ -25,6 +25,7 @@
             </section>
         </main>
 
+        <!-- SECCIÓN CHAT -->
         <aside class="chat-section">
             <div class="chat-header">
                 <h2>Asistente Osvi</h2>
@@ -42,39 +43,51 @@
 
             <div id="chatInput">
                 <input type="text" id="messageInput" placeholder="Preguntale algo a Osvi...">
-                <!-- quitamos el sendChat() si lo manejas por ID o lo dejas si está global en app.js -->
                 <button onclick="sendChat()" id="sendBtn">Enviar</button>
             </div>
         </aside>
     </div>
 
-    <!-- MODAL DE CLIENTE -->
+    <!-- MODAL ÚNICO DE CLIENTE Y RESUMEN -->
     <div id="customerModal" style="display:none; position:fixed; z-index:9999; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.8); align-items:center; justify-content:center;">
-        <div class="modal-content">
+        <div class="modal-content" style="background: white; padding: 20px; border-radius: 12px; max-width: 400px; width: 90%; position: relative;">
+            
+            <!-- VISTA A: FORMULARIO DE DATOS -->
             <div id="modalFormView">
-                <h3>🚚 Datos de Entrega</h3>
-                <input type="text" id="modalName" placeholder="Nombre Completo">
-                <input type="tel" id="modalPhone" placeholder="WhatsApp (ej: 1122334455)">
-                <input type="email" id="modalEmail" placeholder="Email (ej: juan@mail.com)">
-                <input type="text" id="modalAddress" placeholder="Dirección / Localidad">
-                <button onclick="saveCustomerModal()" class="btn-confirm">Confirmar Datos 🚀</button>
+                <h3 style="margin-top: 0;">🚚 Datos de Entrega</h3>
+                <p style="font-size: 13px; color: #666; margin-bottom: 15px;">Necesitamos tus datos para preparar el envío por WhatsApp.</p>
+                
+                <input type="text" id="modalName" placeholder="Nombre Completo" style="width: 100%; padding: 10px; margin-bottom: 10px; border: 1px solid #ddd; border-radius: 6px;">
+                <input type="tel" id="modalPhone" placeholder="WhatsApp (ej: 3513590425)" style="width: 100%; padding: 10px; margin-bottom: 10px; border: 1px solid #ddd; border-radius: 6px;">
+                <input type="text" id="modalAddress" placeholder="Localidad / Dirección" style="width: 100%; padding: 10px; margin-bottom: 10px; border: 1px solid #ddd; border-radius: 6px;">
+                <input type="email" id="modalEmail" placeholder="Email (Opcional)" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #ddd; border-radius: 6px;">
+                
+                <div style="display: flex; gap: 10px;">
+                    <button onclick="saveCustomerModal()" class="btn-action btn-blue" style="flex: 2; padding: 12px;">Confirmar y Ver Pedido</button>
+                    <button onclick="window.closeCustomerModal()" class="btn-action" style="flex: 1; background: #eee; color: #333; border: none; cursor: pointer;">Cancelar</button>
+                </div>
             </div>
 
+            <!-- VISTA B: RESUMEN DEL PEDIDO -->
             <div id="modalSummaryView" style="display:none;">
-                <h3>📋 Resumen de tu Pedido</h3>
-                <div id="summaryContent" class="summary-box"></div>
-                <div style="display:flex; gap:10px;">
-                    <button onclick="window.editCustomerData()" class="btn-edit">✏️ Editar</button>
-                    <a id="btnFinalWhatsApp" href="#" class="btn-whatsapp-final">Enviar a WhatsApp ✅</a>
+                <h3 style="margin-top: 0;">📋 Resumen de tu Pedido</h3>
+                <div id="summaryContent" class="summary-box" style="background: #f9f9f9; padding: 15px; border-radius: 8px; margin-bottom: 15px; max-height: 300px; overflow-y: auto; border: 1px solid #eee;">
+                    <!-- Se llena vía JS -->
                 </div>
-                <p style="text-align:center; margin-top:15px;">
-                    <a href="javascript:void(0)" onclick="document.getElementById('customerModal').style.display='none'" style="color:#7f8c8d; font-size:12px; text-decoration: none;">Seguir comprando</a>
-                </p>
+                
+                <div style="display:flex; flex-direction: column; gap:10px;">
+                    <a id="btnFinalWhatsApp" href="#" target="_blank" class="btn-action" style="background: #25D366; color: white; text-align: center; text-decoration: none; padding: 12px; border-radius: 8px; font-weight: bold;">
+                        Enviar Pedido a WhatsApp ✅
+                    </a>
+                    <button onclick="window.closeCustomerModal()" class="btn-action" style="background: white; border: 1px solid #ddd; color: #777; padding: 10px;">
+                        Seguir comprando
+                    </button>
+                </div>
             </div>
         </div>
     </div>
 
-    <!-- MANTENER AL FINAL: Carga la lógica después de que el HTML esté dibujado -->
+    <!-- Lógica de la aplicación -->
     <script src="/web/app.js"></script>
 </body>
 </html>
