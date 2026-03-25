@@ -25,19 +25,26 @@ async function sendChat() {
     input.value = "";
     
     try {
-        // Al usar "/chat", se conecta automáticamente a https://aven-u7bi.onrender.com/chat
         const response = await fetch("/chat", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ user_id: userId, message: text, customer_data: customerData })
         });
+        
         const data = await response.json();
-        if (data.response) showMessage(data.response, 'bot');
+        
+        if (data.response) {
+            showMessage(data.response, 'bot');
+            
+            // --- LA LÍNEA MÁGICA ---
+            // Le pasamos 'data' (que ahora incluirá el nuevo 'action' con productos)
+            // Usamos un tipo de evento inventado como 'chat_msg' para que handleAction sepa qué hacer
+            handleAction(data, "chat_msg"); 
+        }
     } catch (err) {
         console.error("Error en chat:", err);
     }
 }
-
 
 async function sendEvent(payload) {
     try {

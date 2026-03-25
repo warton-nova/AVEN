@@ -9,6 +9,10 @@ from app.core.graph_builder import app_workflow, db_path
 from database import supabase 
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
+# IMPORTANTE: Importamos la función de ayuda que creamos en event_api
+# Si te da error de importación, asegúrate de que event_api.py esté en la misma carpeta
+from app.api.event_api import get_cart_details
+
 router = APIRouter()
 
 class ChatRequest(BaseModel):
@@ -46,35 +50,39 @@ async def chat(req: ChatRequest):
             app_bot = app_workflow.compile(checkpointer=memory)
             config = {"configurable": {"thread_id": req.user_id}}
             
-            # 1. Ejecutamos el grafo y recolectamos la respuesta
             final_response = "Lo siento, hubo un problema. ¿Podés repetirlo?"
             
-            # Usamos una lista para capturar el último estado fuera del loop
+            # 1. Ejecutamos el streaming del grafo
             async for output in app_bot.astream({"messages": [{"role": "user", "content": req.message}]}, config=config):
                 for node_name, state_update in output.items():
                     if "messages" in state_update:
                         msg = state_update["messages"][-1]
-                        # Solo capturamos si es un mensaje de la IA con texto (evita capturar tool_calls vacíos)
                         if isinstance(msg, AIMessage) and msg.content:
                             final_response = msg.content
 
-            # 2. Una vez terminado el astream, pedimos el estado final del carrito
+            # 2. Recuperamos el estado final para sincronizar el modal
             state = await app_bot.aget_state(config)
             current_cart = state.values.get("cart", []) if state.values else []
             
-            # 3. Construimos la acción para el frontend
+            # 3. Calculamos el desglose detallado (La "Magia" para el botón Ver Pedido)
+            productos_detalle, total_final = await get_cart_details(current_cart)
+
+            # 4. Construimos la acción con los datos del carrito
             action = {"type": "clear_cart"}
             if current_cart:
                 action = {
                     "type": "open_whatsapp",
                     "url": generar_link_pedido(current_cart),
-                    "count": len(current_cart)
+                    "products": productos_detalle, # Enviamos la lista para que el modal se llene
+                    "total": total_final
                 }
 
             return {
                 "response": final_response,
                 "user_id": req.user_id,
-                "action": action
+                "action": action,
+                "cart_count": len(current_cart),
+                "total": total_final
             }
 
     except Exception as e:
