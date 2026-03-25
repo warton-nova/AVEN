@@ -1,0 +1,38 @@
+AVEN/
+	database.py
+	main.py
+	server.py
+
+
+AVEN/app/api/
+	chat_api.py
+	event_api.py
+	products_api.py
+	system_api.py
+
+AVEN/app/core/
+	engine_manager.py
+	graph_builder.py
+	llm_client.py
+	nodes.py
+	prompt_loader.py
+	state.py
+
+AVEN/app/services/nlp/
+	context_builder.py
+	intent_detector.py
+	message_splitter.py
+	reference_resolver.py
+
+AVEN/prompts/
+	identity.txt
+	rules.txt
+
+AVEN/web/
+	app.js
+	index.html
+	syle.css
+
+AVEN/web/images
+
+

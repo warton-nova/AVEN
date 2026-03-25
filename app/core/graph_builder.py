@@ -1,26 +1,34 @@
-import os
 from langgraph.graph import StateGraph, END
-from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from app.core.state import AgentState
-from app.core.nodes import intent_node, product_node, llm_node
+from app.core.nodes import llm_node, tool_node
 
-# Definimos la ruta de la base de datos
-base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-db_path = os.path.join(base_dir, "database.sqlite")
-
-# Configuramos el flujo
+# Configuración del flujo
 workflow = StateGraph(AgentState)
 
-# Usamos los nombres que coinciden con la lógica de tus funciones
-workflow.add_node("intent", intent_node)
-workflow.add_node("product", product_node)
-workflow.add_node("llm", llm_node)
+# Añadimos los nodos fundamentales
+workflow.add_node("agent", llm_node)
+workflow.add_node("tools", tool_node)
 
-# Establecemos las conexiones
-workflow.set_entry_point("intent")
-workflow.add_edge("intent", "product")
-workflow.add_edge("product", "llm")
-workflow.add_edge("llm", END)
+# Establecemos el punto de entrada
+workflow.set_entry_point("agent")
 
-# Exportamos para el event_api
-app_workflow = workflow
+# Lógica condicional: ¿El LLM llamó a una herramienta o terminó?
+def should_continue(state):
+    last_message = state["messages"][-1]
+    if hasattr(last_message, "tool_calls") and last_message.tool_calls:
+        return "tools"
+    return END
+
+workflow.add_conditional_edges(
+    "agent",
+    should_continue,
+    {
+        "tools": "tools",
+        END: END
+    }
+)
+
+# El resultado de la herramienta vuelve al agente para que responda
+workflow.add_edge("tools", "agent")
+
+app_workflow = workflow.compile()

@@ -3,9 +3,11 @@ from pydantic import BaseModel
 import urllib.parse
 from collections import Counter
 
+# Importaciones de LangChain/LangGraph para manejo de mensajes
+from langchain_core.messages import AIMessage
+
 # Importaciones de Core y Services
 from app.core.graph_builder import app_workflow, db_path
-# Importamos la conexión centralizada
 from database import supabase 
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
@@ -15,17 +17,17 @@ class ChatRequest(BaseModel):
     user_id: str
     message: str
 
-# --- FUNCIÓN AUXILIAR: GENERAR LINK WHATSAPP (CON SUPABASE) ---
+# --- FUNCIÓN AUXILIAR: GENERAR LINK WHATSAPP ---
 def generar_link_pedido(cart_items: list) -> str:
     if not cart_items:
         return "" 
     
-    # Consultamos Supabase para obtener los precios actuales de los productos en el carrito
     try:
+        # Consultamos precios actualizados para el link final
         response = supabase.table("products").select("nombre, precio").in_("nombre", cart_items).execute()
         productos_data = {p['nombre']: p['precio'] for p in response.data}
     except Exception as e:
-        print(f"❌ Error consultando precios en Supabase: {e}")
+        print(f"❌ Error en link WhatsApp: {e}")
         productos_data = {}
 
     conteo = Counter(cart_items)
@@ -36,39 +38,35 @@ def generar_link_pedido(cart_items: list) -> str:
         precio = float(productos_data.get(nombre, 0))
         sub = precio * cant
         total += sub
-        
-        sub_f = int(sub) if sub % 1 == 0 else round(sub, 2)
-        lineas.append(f"- {cant}x {nombre} (Sub: ${sub_f})")
+        lineas.append(f"- {cant}x {nombre} (Sub: ${sub:,.2f})")
     
-    total_f = int(total) if total % 1 == 0 else round(total, 2)
-    texto = "¡Hola! Este es mi pedido para OLB Dental:\n\n" + "\n".join(lineas) + f"\n\n*TOTAL: ${total_f}*"
-    
-    # Número de la distribuidora
+    texto = "¡Hola Osvaldo! Este es mi pedido para OLB Dental:\n\n" + "\n".join(lineas) + f"\n\n*TOTAL: ${total:,.2f}*"
     return f"https://wa.me/5493513590425?text={urllib.parse.quote(texto)}"
 
-# --- RUTA 1: CHAT PRINCIPAL ---
+# --- RUTA 1: CHAT PRINCIPAL (CON SOPORTE PARA TOOLS) ---
 @router.post("/chat")
 async def chat(req: ChatRequest):
     try:
         async with AsyncSqliteSaver.from_conn_string(db_path) as memory:
+            # Compilamos el bot con la memoria SQLite
             app_bot = app_workflow.compile(checkpointer=memory)
             config = {"configurable": {"thread_id": req.user_id}}
             inputs = {"messages": [{"role": "user", "content": req.message}]}
             
-            final_response = "Lo siento, no pude procesar tu solicitud."
+            final_response = "Lo siento, hubo un problema al procesar tu mensaje. ¿Podés repetirlo?"
 
+            # Procesamos el flujo asíncrono del grafo
             async for output in app_bot.astream(inputs, config=config):
                 for node_name, state_update in output.items():
                     if "messages" in state_update:
                         msg = state_update["messages"][-1]
-                        content = msg.content if hasattr(msg, 'content') else msg.get('content')
-                        is_ai = (hasattr(msg, 'type') and msg.type == 'ai') or \
-                                (isinstance(msg, dict) and msg.get('role') == 'assistant')
                         
-                        if content and is_ai:
-                            final_response = content
+                        # Capturamos solo mensajes de texto finales de la IA
+                        # Ignoramos llamadas a herramientas (tool_calls) para la respuesta al usuario
+                        if isinstance(msg, AIMessage) and msg.content:
+                            final_response = msg.content
 
-            # Sincronización de Botones post-respuesta
+            # Obtenemos el estado final para actualizar el carrito en el frontend
             state = await app_bot.aget_state(config)
             current_cart = state.values.get("cart", []) if state.values else []
             
@@ -88,10 +86,10 @@ async def chat(req: ChatRequest):
             }
 
     except Exception as e:
-        print(f"❌ Error en chat_api: {e}")
-        raise HTTPException(status_code=500, detail="Error interno del servidor")
+        print(f"❌ Error crítico en chat_api: {e}")
+        raise HTTPException(status_code=500, detail="Error en el motor de Osvi")
 
-# --- RUTA 2: VACIAR CARRITO (CON RESET DE MEMORIA) ---
+# --- RUTA 2: VACIAR CARRITO / RESET ---
 @router.post("/clear_cart")
 async def clear_cart(req: ChatRequest):
     try:
@@ -99,7 +97,7 @@ async def clear_cart(req: ChatRequest):
             app_bot = app_workflow.compile(checkpointer=memory)
             config = {"configurable": {"thread_id": req.user_id}}
             
-            # ACTUALIZACIÓN: Quitamos as_node para que el reseteo afecte a todo el hilo de conversación
+            # Limpiamos todo el estado del hilo de conversación
             await app_bot.aupdate_state(config, {
                 "cart": [], 
                 "messages": [], 
@@ -107,7 +105,7 @@ async def clear_cart(req: ChatRequest):
                 "last_category": None
             }) 
             
-        return {"status": "success", "message": "Carrito e historial de mensajes eliminados correctamente."}
+        return {"status": "success", "message": "Memoria de Osvi reseteada."}
     except Exception as e:
-        print(f"❌ Error vaciando carrito: {e}")
+        print(f"❌ Error vaciando: {e}")
         raise HTTPException(status_code=500, detail=str(e))
