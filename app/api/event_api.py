@@ -2,7 +2,6 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from typing import Optional, List
 from collections import Counter
-import urllib.parse
 
 # Importamos el grafo, la base de datos y la memoria
 from app.core.graph_builder import app_workflow, db_path
@@ -18,35 +17,55 @@ class EventRequest(BaseModel):
     product_id: Optional[str] = None
     product_name: Optional[str] = None
 
-# Función auxiliar para no repetir lógica de precios
-async def get_cart_details(cart_items: list):
-    if not cart_items:
-        return [], 0
-    
-    conteo = Counter(cart_items)
-    try:
-        # Buscamos en Supabase los precios de los productos que están en el carrito
-        res = supabase.table("products").select("nombre, precio").in_("nombre", list(conteo.keys())).execute()
-        precios_db = {p['nombre']: float(p['precio']) for p in res.data}
-    except Exception as e:
-        print(f"❌ Error consultando precios: {e}")
-        precios_db = {}
+# --- FUNCIONES DE SOPORTE PARA SUPABASE ---
 
+async def get_cart_from_supabase(user_id: str):
+    """Trae el carrito real desde la tabla cart_items"""
+    res = supabase.table("cart_items").select("*").eq("user_id", user_id).execute()
+    items = res.data
+    
     lista_detallada = []
     total_acumulado = 0
-    
-    for nombre, cantidad in conteo.items():
-        precio = precios_db.get(nombre, 0)
-        subtotal = precio * cantidad
+    # Creamos una lista simple de nombres para el estado de LangGraph
+    nombres_simples = []
+
+    for item in items:
+        subtotal = float(item['price']) * int(item['quantity'])
         total_acumulado += subtotal
+        nombres_simples.extend([item['product_name']] * int(item['quantity']))
         lista_detallada.append({
-            "name": nombre,
-            "qty": cantidad,
-            "price": precio,
+            "name": item['product_name'],
+            "qty": item['quantity'],
+            "price": float(item['price']),
             "subtotal": subtotal
         })
     
-    return lista_detallada, total_acumulado
+    return lista_detallada, total_acumulado, nombres_simples
+
+async def add_item_to_supabase(user_id: str, product_name: str):
+    """Inserta o actualiza un producto en el carrito de Supabase"""
+    # 1. Buscamos el precio real en la tabla de productos
+    prod_res = supabase.table("products").select("precio").eq("nombre", product_name).single().execute()
+    if not prod_res.data:
+        return
+    
+    precio = float(prod_res.data['precio'])
+
+    # 2. Verificamos si ya existe en el carrito para este usuario
+    cart_res = supabase.table("cart_items").select("*").eq("user_id", user_id).eq("product_name", product_name).execute()
+    
+    if cart_res.data:
+        # Update: Incrementamos cantidad
+        new_qty = cart_res.data[0]['quantity'] + 1
+        supabase.table("cart_items").update({"quantity": new_qty}).eq("id", cart_res.data[0]['id']).execute()
+    else:
+        # Insert: Nuevo item
+        supabase.table("cart_items").insert({
+            "user_id": user_id,
+            "product_name": product_name,
+            "quantity": 1,
+            "price": precio
+        }).execute()
 
 @router.post("/event")
 async def handle_event(req: EventRequest):
@@ -55,50 +74,45 @@ async def handle_event(req: EventRequest):
             app_bot = app_workflow.compile(checkpointer=memory)
             config = {"configurable": {"thread_id": req.user_id}}
             
-            # 1. Recuperar estado actual del carrito
-            state = await app_bot.aget_state(config)
-            current_cart = state.values.get("cart", []) if state.values else []
-
-            # --- LÓGICA SEGÚN EL TIPO DE EVENTO ---
             res_text = ""
             
-            if req.type == "category_click":
-                cat = req.category or "esta sección"
-                res_text = f"¡Excelente elección! La sección de **{cat}** tiene productos de alta calidad."
+            # --- PROCESAMIENTO DE EVENTOS ---
             
-            elif req.type == "product_click":
-                res_text = f"🔍 Viendo detalles de **{req.product_name}**."
-
-            elif req.type == "add_to_cart":
+            if req.type == "add_to_cart":
                 if req.product_name:
-                    current_cart.append(req.product_name)
+                    await add_item_to_supabase(req.user_id, req.product_name)
                     res_text = f"✅ **{req.product_name}** agregado al pedido."
-            
+
+            elif req.type == "clear_cart":
+                supabase.table("cart_items").delete().eq("user_id", req.user_id).execute()
+                res_text = "🗑️ Tu pedido ha sido vaciado completamente."
+
             elif req.type == "view_cart":
                 res_text = "Aquí tienes el resumen de tu pedido:"
 
-            # 2. CALCULAR DESGLOSE FINAL (Para que el frontend no esté vacío)
-            productos_detalle, total_final = await get_cart_details(current_cart)
+            elif req.type == "category_click":
+                cat = req.category or "esta sección"
+                res_text = f"¡Excelente elección! La sección de **{cat}** tiene productos de alta calidad."
 
-            # 3. ACTUALIZAR ESTADO DE OSVI (Para que el chat sepa qué pasó)
-            # Agregamos un mensaje de sistema para que Osvi esté al tanto del clic
-            sys_msg = f"(Sistema: El usuario interactuó vía {req.type}. Carrito actual: {current_cart})"
-            
+            # --- SINCRONIZACIÓN FINAL ---
+            # Obtenemos la foto actual de la verdad desde Supabase
+            productos_detalle, total_final, nombres_carrito = await get_cart_from_supabase(req.user_id)
+
+            # Actualizamos el estado de Osvi para que "sepa" lo que hay en Supabase
+            sys_msg = f"(Sistema: Sincronización post-{req.type}. Carrito en DB: {nombres_carrito})"
             await app_bot.aupdate_state(config, {
-                "cart": current_cart,
+                "cart": nombres_carrito,
                 "total_price": total_final,
                 "messages": [{"role": "system", "content": sys_msg}]
             }, as_node="agent")
 
-            # 4. RESPUESTA PARA EL FRONTEND
-            # 'action' es lo que el JS usará para dibujar el modal
             return {
                 "status": "success",
                 "response": res_text,
-                "cart_count": len(current_cart),
+                "cart_count": len(nombres_carrito),
                 "total": total_final,
                 "action": {
-                    "type": "open_cart" if req.type in ["add_to_cart", "view_cart"] else "none",
+                    "type": "open_cart" if req.type in ["add_to_cart", "view_cart", "clear_cart"] else "none",
                     "products": productos_detalle,
                     "total": total_final
                 }

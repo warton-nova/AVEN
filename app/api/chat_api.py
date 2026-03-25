@@ -9,9 +9,8 @@ from app.core.graph_builder import app_workflow, db_path
 from database import supabase 
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
-# IMPORTANTE: Importamos la función de ayuda que creamos en event_api
-# Si te da error de importación, asegúrate de que event_api.py esté en la misma carpeta
-from app.api.event_api import get_cart_details
+# Importamos la nueva función de sincronización de event_api
+from app.api.event_api import get_cart_from_supabase
 
 router = APIRouter()
 
@@ -21,26 +20,22 @@ class ChatRequest(BaseModel):
     customer_data: dict = None
 
 # --- FUNCIÓN AUXILIAR: GENERAR LINK WHATSAPP ---
-def generar_link_pedido(cart_items: list) -> str:
-    if not cart_items:
+def generar_link_pedido(productos_detalle: list, customer: dict = None) -> str:
+    if not productos_detalle:
         return "" 
-    try:
-        response = supabase.table("products").select("nombre, precio").in_("nombre", cart_items).execute()
-        productos_data = {p['nombre']: p['precio'] for p in response.data}
-    except Exception as e:
-        print(f"❌ Error en link WhatsApp: {e}")
-        productos_data = {}
-
-    conteo = Counter(cart_items)
-    total = 0
-    lineas = []
-    for nombre, cant in conteo.items():
-        precio = float(productos_data.get(nombre, 0))
-        sub = precio * cant
-        total += sub
-        lineas.append(f"- {cant}x {nombre} (Sub: ${sub:,.2f})")
     
-    texto = "¡Hola Osvaldo! Este es mi pedido para OLB Dental:\n\n" + "\n".join(lineas) + f"\n\n*TOTAL: ${total:,.2f}*"
+    lineas = []
+    total = 0
+    for p in productos_detalle:
+        lineas.append(f"- {p['name']} x{p['qty']} (${p['price']}) — ${p['subtotal']}")
+        total += p['subtotal']
+    
+    # Datos del cliente para el mensaje
+    datos_cliente = ""
+    if customer and customer.get("nombre"):
+        datos_cliente = f"\n\n*Cliente:* {customer['nombre']}\n*📍:* {customer.get('localidad', 'No especificada')}\n*📞:* {customer.get('telefono', '')}"
+
+    texto = f"¡Hola Osvaldo! Este es mi pedido para OLB Dental:\n\n" + "\n".join(lineas) + f"\n\n*TOTAL: ${total:,.2f}*" + datos_cliente
     return f"https://wa.me/5493513590425?text={urllib.parse.quote(texto)}"
 
 # --- RUTA 1: CHAT PRINCIPAL ---
@@ -51,9 +46,21 @@ async def chat(req: ChatRequest):
             app_bot = app_workflow.compile(checkpointer=memory)
             config = {"configurable": {"thread_id": req.user_id}}
             
+            # 1. SINCRONIZACIÓN: Traemos la verdad de Supabase antes de hablar
+            productos_detalle, total_final, nombres_carrito = await get_cart_from_supabase(req.user_id)
+            
+            # Actualizamos el estado interno de Osvi con la realidad de la DB
+            # Le pasamos también los datos del cliente como sistema para que los sepa
+            info_contexto = f"(Sistema: Carrito actual en DB: {nombres_carrito}. Usuario: {req.customer_data})"
+            await app_bot.aupdate_state(config, {
+                "cart": nombres_carrito,
+                "total_price": total_final,
+                "messages": [{"role": "system", "content": info_contexto}]
+            }, as_node="agent")
+
             final_response = "Lo siento, hubo un problema. ¿Podés repetirlo?"
             
-            # 1. Ejecutamos el streaming del grafo
+            # 2. Ejecutamos el streaming del grafo (Osvi responde sabiendo la verdad)
             async for output in app_bot.astream({"messages": [{"role": "user", "content": req.message}]}, config=config):
                 for node_name, state_update in output.items():
                     if "messages" in state_update:
@@ -61,20 +68,17 @@ async def chat(req: ChatRequest):
                         if isinstance(msg, AIMessage) and msg.content:
                             final_response = msg.content
 
-            # 2. Recuperamos el estado final para sincronizar el modal
-            state = await app_bot.aget_state(config)
-            current_cart = state.values.get("cart", []) if state.values else []
-            
-            # 3. Calculamos el desglose detallado (La "Magia" para el botón Ver Pedido)
-            productos_detalle, total_final = await get_cart_details(current_cart)
+            # 3. Después de que Osvi respondió (pudo haber agregado algo por chat), volvemos a sincronizar
+            # Por si Osvi agregó productos mediante herramientas (tools)
+            productos_detalle, total_final, nombres_carrito = await get_cart_from_supabase(req.user_id)
 
-            # 4. Construimos la acción con los datos del carrito
-            action = {"type": "clear_cart"}
-            if current_cart:
+            # 4. Construimos la acción para el Frontend
+            action = {"type": "none", "products": [], "total": 0}
+            if nombres_carrito:
                 action = {
                     "type": "open_whatsapp",
-                    "url": generar_link_pedido(current_cart),
-                    "products": productos_detalle, # Enviamos la lista para que el modal se llene
+                    "url": generar_link_pedido(productos_detalle, req.customer_data),
+                    "products": productos_detalle, 
                     "total": total_final
                 }
 
@@ -82,7 +86,7 @@ async def chat(req: ChatRequest):
                 "response": final_response,
                 "user_id": req.user_id,
                 "action": action,
-                "cart_count": len(current_cart),
+                "cart_count": len(nombres_carrito),
                 "total": total_final
             }
 
@@ -90,10 +94,14 @@ async def chat(req: ChatRequest):
         print(f"❌ Error crítico en chat_api: {e}")
         return {"response": "Che, se me trabó el serrucho. ¿Me hablás de nuevo?", "action": {"type": "none"}}
 
-# --- RUTA 2: RESET ---
+# --- RUTA 2: RESET TOTAL ---
 @router.post("/clear_cart")
 async def clear_cart(req: ChatRequest):
     try:
+        # Borramos en Supabase
+        supabase.table("cart_items").delete().eq("user_id", req.user_id).execute()
+        
+        # Borramos en la memoria de LangGraph
         async with AsyncSqliteSaver.from_conn_string(db_path) as memory:
             app_bot = app_workflow.compile(checkpointer=memory)
             config = {"configurable": {"thread_id": req.user_id}}
