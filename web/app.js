@@ -29,7 +29,6 @@ async function sendChat() {
         const data = await response.json();
         if (data.response) {
             showMessage(data.response, 'bot');
-            // Actualizamos el modal "por detrás" con lo que Osvi procesó
             handleAction(data, "chat_update");
         }
     } catch (err) {
@@ -70,18 +69,14 @@ function showMessage(text, sender = 'bot') {
     setTimeout(() => { chat.scrollTop = chat.scrollHeight; }, 50);
 }
 
-// Función principal para dibujar y controlar el Modal
 function handleAction(result, eventType) {
     const action = result.action || {};
     const btnClear = document.getElementById("btnClearCart");
     const btnViewCart = document.getElementById("btnViewCart");
     const summaryBox = document.getElementById("summaryContent");
 
-    // DIBUJAR EL RESUMEN (Si hay productos en la respuesta)
     if (action.products && summaryBox) {
         let html = `<div style="font-family: sans-serif; font-size: 14px; line-height: 1.5;">`;
-        
-        // Encabezado de Usuario
         html += `<div style="background: #f0f7ff; padding: 10px; border-radius: 8px; margin-bottom: 12px; border: 1px solid #d0e3ff; position: relative;">
                     <strong>📍 Datos de Envío:</strong>
                     <span onclick="window.editCustomerData()" style="position: absolute; right: 10px; top: 10px; color:#007bff; cursor:pointer; font-size:11px; text-decoration:underline;">Editar</span>
@@ -90,10 +85,8 @@ function handleAction(result, eventType) {
                         ${customerData.localidad || ''}
                     </div>
                  </div>`;
-
         html += `<h4 style="margin: 0 0 10px 0; border-bottom: 1px solid #eee; padding-bottom: 5px; color: #333;">Detalle del Pedido:</h4>`;
 
-        // Listado de productos (Formato Unificado)
         action.products.forEach(p => {
             html += `<div style="margin-bottom: 6px; display: flex; justify-content: space-between; align-items: baseline;">
                         <span style="flex: 1;"><strong>${p.name}</strong> <small style="color:#777;">x${p.qty}</small></span>
@@ -106,15 +99,12 @@ function handleAction(result, eventType) {
                     <strong>TOTAL: $${result.total ? result.total.toLocaleString() : '0'}</strong>
                  </div>`;
         html += `</div>`;
-
         summaryBox.innerHTML = html;
 
-        // Actualizar link de WhatsApp
         const btnFinalWA = document.getElementById("btnFinalWhatsApp");
         if (btnFinalWA && action.url) btnFinalWA.href = action.url;
     }
 
-    // Lógica de apertura del modal
     if (eventType === "view_cart") {
         if (!customerData.nombre || !customerData.telefono || !customerData.localidad) {
             document.getElementById("modalSummaryView").style.display = "none";
@@ -126,13 +116,65 @@ function handleAction(result, eventType) {
         document.getElementById("customerModal").style.display = "flex";
     }
 
-    // Visibilidad de botones flotantes
     const hasItems = (result.cart_count > 0 || (action.products && action.products.length > 0));
     if (hasItems) {
         if (btnClear) btnClear.style.display = "block";
         if (btnViewCart) btnViewCart.style.display = "block";
     }
 }
+
+// --- 4. RENDERIZADO DE CATÁLOGO ---
+
+function renderCategories(products) {
+    const categoriesDiv = document.getElementById("categories");
+    if (!categoriesDiv) return;
+    const categories = [...new Set(products.map(p => p.categoria))].filter(Boolean);
+    categoriesDiv.innerHTML = categories.map(cat => `
+        <div class="category-card" onclick="window.loadProductsByCategory('${cat}')" style="cursor:pointer; display:inline-block; margin-right:15px; text-align:center;">
+            <div style="width:60px; height:60px; border-radius:50%; overflow:hidden; border:2px solid #eee; margin-bottom:5px;">
+                <img src="/web/images/${cat.toLowerCase()}.jpg" onerror="this.src='/web/images/product.jpg'" style="width:100%; height:100%; object-fit:cover;">
+            </div>
+            <span style="font-size:12px; font-weight:bold;">${cat}</span>
+        </div>
+    `).join('');
+}
+
+function renderProducts(products) {
+    const productsDiv = document.getElementById("products");
+    if (!productsDiv) return;
+    productsDiv.innerHTML = ""; 
+
+    products.forEach(p => {
+        const nombre = p.nombre || "Producto";
+        const precio = p.precio || "0";
+        let imgSrc = p.imagen || "/web/images/product.jpg";
+        
+        // Normalizar ruta de imagen
+        if (!imgSrc.startsWith('http') && !imgSrc.startsWith('/web/')) {
+            imgSrc = `/web/images/${imgSrc.split('/').pop()}`;
+        }
+
+        const card = document.createElement("div");
+        card.className = "product-card";
+        card.innerHTML = `
+            <div style="width:100%; height:120px; background:#fff; display:flex; align-items:center; justify-content:center; margin-bottom:10px;">
+                <img src="${imgSrc}" onerror="this.src='/web/images/product.jpg'" style="max-width:100%; max-height:100%; object-fit:contain;">
+            </div>
+            <h4 style="font-size:14px; margin:5px 0;">${nombre}</h4>
+            <p style="color:#2c3e50; font-weight:bold;">$${precio.toLocaleString()}</p>
+            <button class="btn-action btn-blue" onclick="window.addToCart('${p.id}', '${nombre}')" style="width:100%; padding:8px; font-size:12px;">Agregar +</button>
+        `;
+        productsDiv.appendChild(card);
+    });
+}
+
+window.loadProductsByCategory = async function(cat) {
+    const res = await fetch("/products/category/" + cat);
+    const data = await res.json();
+    renderProducts(data.products);
+};
+
+// --- 5. ACCIONES GLOBALES ---
 
 window.viewCart = function() {
     sendEvent({ user_id: userId, type: "view_cart", customer_data: customerData });
@@ -148,10 +190,9 @@ window.saveCustomerModal = function() {
         alert("Por favor, completá los datos mínimos (Nombre, Teléfono y Localidad).");
         return;
     }
-
     customerData = { nombre: name, telefono: phone, email: email, localidad: address };
     saveCustomerData();
-    window.viewCart(); // Re-intentar ver el carrito ahora con datos
+    window.viewCart();
 };
 
 window.editCustomerData = function() {
@@ -177,14 +218,15 @@ window.addToCart = function(id, name) {
     });
 };
 
-// --- INICIALIZACIÓN ---
+// --- 6. INICIALIZACIÓN ---
 document.addEventListener("DOMContentLoaded", () => {
-    // Carga de categorías inicial
+    // Carga inicial de productos y categorías
     fetch("/products").then(res => res.json()).then(data => {
-        if (window.renderCategories) renderCategories(data.products);
+        renderCategories(data.products);
+        renderProducts(data.products);
     });
 
-    // Check status inicial del carrito
+    // Check inicial del carrito
     fetch(`/cart_status/${userId}`).then(res => res.json()).then(data => {
         if (data.count > 0) {
             document.getElementById("btnClearCart").style.display = "block";
