@@ -7,7 +7,6 @@ import urllib.parse
 # Importamos el grafo, la base de datos y la memoria
 from app.core.graph_builder import app_workflow, db_path
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
-# IMPORTANTE: Usamos la conexión a Supabase
 from database import supabase 
 
 router = APIRouter()
@@ -24,19 +23,24 @@ class EventRequest(BaseModel):
 async def handle_event(req: EventRequest):
     try:
         async with AsyncSqliteSaver.from_conn_string(db_path) as memory:
-            # CORRECCIÓN: app_workflow ahora es un StateGraph, lo compilamos con memoria aquí
+            # Compilamos con el checkpointer para acceder a la memoria del usuario
             app_bot = app_workflow.compile(checkpointer=memory)
             config = {"configurable": {"thread_id": req.user_id}}
             
-            # 1. Recuperar estado actual del usuario
+            # 1. Recuperar estado actual
             state = await app_bot.aget_state(config)
             current_cart = state.values.get("cart", []) if state.values else []
 
             # --- CASO 1: CLICK EN CATEGORÍA ---
             if req.type == "category_click":
                 cat = req.category or "esta sección"
-                res_text = f"¡Excelente elección! La sección de **{cat}** tiene productos de alta calidad. ¿Buscas algo específico aquí?"
-                await app_bot.aupdate_state(config, {"messages": [{"role": "assistant", "content": res_text}]}, as_node="agent")
+                res_text = f"¡Excelente elección! La sección de **{cat}** tiene productos de alta calidad."
+                
+                # Le avisamos a Osvi qué está viendo el usuario
+                await app_bot.aupdate_state(config, {
+                    "messages": [{"role": "system", "content": f"(Sistema: El usuario entró a la categoría {cat})"}]
+                }, as_node="agent")
+                
                 return {"status": "success", "response": res_text}
             
             # --- CASO 2: CLICK EN PRODUCTO (DETALLES) ---
@@ -46,35 +50,34 @@ async def handle_event(req: EventRequest):
                         res = supabase.table("products").select("*").eq("id", req.product_id).execute()
                     else:
                         res = supabase.table("products").select("*").ilike("nombre", f"%{req.product_name}%").execute()
-                    
                     p_info = res.data[0] if res.data else None
                 except:
                     p_info = None
 
                 nombre = p_info.get('nombre', 'Producto') if p_info else "Producto"
-                desc = p_info.get('descripcion', 'Insumo odontológico de alta calidad.') if p_info else ""
-                marca = p_info.get('marca', 'Genérica') if p_info else ""
-                precio = p_info.get('precio', 'Consultar') if p_info else ""
+                precio = p_info.get('precio', 'Consultar')
+                res_text = f"🔍 Viendo detalles de **{nombre}** (${precio})."
 
-                res_text = (
-                    f"🔍 **Detalles de: {nombre}**\n\n"
-                    f"📝 {desc}\n"
-                    f"🏢 **Marca:** {marca}\n"
-                    f"💰 **Precio unitario:** ${precio}\n\n"
-                    "¡Puedes sumarlo a tu pedido con el botón **(+)**!"
-                )
-                await app_bot.aupdate_state(config, {"messages": [{"role": "assistant", "content": f"Viendo detalles de {nombre}"}]}, as_node="agent")
+                # Sincronizamos con el cerebro de Osvi
+                await app_bot.aupdate_state(config, {
+                    "messages": [{"role": "system", "content": f"(Sistema: El usuario está viendo el producto {nombre})"}]
+                }, as_node="agent")
+                
                 return {"status": "success", "response": res_text}
 
             # --- CASO 3: AGREGAR AL CARRITO / VER CARRITO ---
             elif req.type in ["add_to_cart", "view_cart"]:
                 if req.type == "add_to_cart":
-                    product_name = req.product_name or "Producto"
-                    current_cart.append(product_name)
+                    p_name = req.product_name or "Producto"
+                    current_cart.append(p_name)
+                    res_text = f"✅ **{p_name}** agregado al pedido."
+                    # El mensaje clave para que Osvi no se cuelgue:
+                    osvi_memory_update = {"role": "system", "content": f"(Sistema: El usuario agregó {p_name} mediante un botón. El carrito actual tiene: {current_cart})"}
+                else:
+                    res_text = "Aquí tienes el resumen de tu pedido:"
+                    osvi_memory_update = {"role": "system", "content": "(Sistema: El usuario pidió ver el carrito)"}
 
-                if not current_cart:
-                    return {"status": "success", "response": "Tu carrito está vacío.", "action": {"type": "clear_cart"}}
-
+                # Cálculo de totales (Lógica de negocio)
                 conteo = Counter(current_cart)
                 try:
                     res_prices = supabase.table("products").select("nombre, precio").in_("nombre", list(conteo.keys())).execute()
@@ -82,60 +85,24 @@ async def handle_event(req: EventRequest):
                 except:
                     precios_db = {}
 
-                lineas_chat = []
-                lineas_wa = []
-                total = 0
-
-                for nombre, cant in conteo.items():
-                    precio = float(precios_db.get(nombre, 0))
-                    sub = precio * cant
-                    total += sub
-                    p_f = int(precio) if precio % 1 == 0 else precio
-                    lineas_chat.append(f"• {cant}x {nombre} | ${p_f} c/u")
-                    lineas_wa.append(f"• {cant}x {nombre} (${p_f} c/u)")
-
-                total_f = int(total) if total % 1 == 0 else round(total, 2)
-                cust = req.customer_data or {}
-                n_c = cust.get("nombre", "Cliente")
-                t_c = cust.get("telefono", "-")
-                l_c = cust.get("localidad", "-")
+                total = sum(float(precios_db.get(n, 0)) * c for n, c in conteo.items())
                 
-                texto_wa = (
-                    "--- NUEVO PEDIDO ---\n\n"
-                    f"CLIENTE: *{n_c}*\nTEL: *{t_c}*\nLOC: *{l_c}*\n\n"
-                    "DETALLE:\n" + "\n".join(lineas_wa) + 
-                    f"\n\nTOTAL: *${total_f}*"
-                )
-                link_whatsapp = f"https://wa.me/5493513590425?text={urllib.parse.quote(texto_wa)}"
-                
-                if req.type == "add_to_cart":
-                    res_text = f"✅ **{req.product_name}** agregado.\n\n**Pedido actual:**\n" + "\n".join(lineas_chat) + f"\n\n**TOTAL: ${total_f}**"
-                else:
-                    res_text = (
-                        f"📋 **RESUMEN DE ENTREGA**\n"
-                        f"👤 {n_c} | 📞 {t_c}\n📍 {l_c}\n---\n"
-                        f"🛒 **PRODUCTOS:**\n" + "\n".join(lineas_chat) + 
-                        f"\n\n**TOTAL: ${total_f}**"
-                    )
-
-                # Guardamos el estado actualizado
+                # Actualizamos TODO el estado de una
                 await app_bot.aupdate_state(config, {
                     "cart": current_cart,
-                    "messages": [{"role": "assistant", "content": res_text}]
+                    "total_price": total,
+                    "messages": [osvi_memory_update]
                 }, as_node="agent")
                 
                 return {
                     "status": "success", 
                     "response": res_text,
-                    "action": {
-                        "type": "open_whatsapp",
-                        "url": link_whatsapp,
-                        "count": len(current_cart)
-                    }
+                    "cart_count": len(current_cart),
+                    "total": total
                 }
 
     except Exception as e:
-        print(f"❌ Error en event_api: {e}")
+        print(f"❌ Error crítico en event_api: {e}")
         return {"status": "error", "message": str(e)}
 
 @router.get("/cart_status/{user_id}")
@@ -143,9 +110,8 @@ async def get_cart_status(user_id: str):
     try:
         async with AsyncSqliteSaver.from_conn_string(db_path) as memory:
             app_bot = app_workflow.compile(checkpointer=memory)
-            config = {"configurable": {"thread_id": user_id}}
-            state = await app_bot.aget_state(config)
-            current_cart = state.values.get("cart", []) if state.values else []
-            return {"status": "ok", "count": len(current_cart)}
+            state = await app_bot.aget_state({"configurable": {"thread_id": user_id}})
+            cart = state.values.get("cart", []) if state.values else []
+            return {"status": "ok", "count": len(cart)}
     except:
         return {"status": "error", "count": 0}
