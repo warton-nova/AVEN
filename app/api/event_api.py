@@ -1,18 +1,14 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from typing import Optional, List
-import json
-import os
 from collections import Counter
 import urllib.parse
 
 # Importamos el grafo, la base de datos y la memoria
 from app.core.graph_builder import app_workflow, db_path
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
-
-# --- IMPORTACIONES DE TU BUSCADOR ---
-from app.services.catalog.product_search import ProductSearch
-from app.services.catalog.catalog_loader import CatalogLoader
+# IMPORTANTE: Usamos la conexión a Supabase
+from database import supabase 
 
 router = APIRouter()
 
@@ -22,11 +18,10 @@ class EventRequest(BaseModel):
     category: Optional[str] = None
     product_id: Optional[str] = None
     product_name: Optional[str] = None
-    customer_data: Optional[dict] = None  # <--- Datos del Modal de Registro
+    customer_data: Optional[dict] = None
 
 @router.post("/event")
 async def handle_event(req: EventRequest):
-    print(f"DEBUG: Evento {req.type} para usuario {req.user_id}")
     try:
         async with AsyncSqliteSaver.from_conn_string(db_path) as memory:
             app_bot = app_workflow.compile(checkpointer=memory)
@@ -35,11 +30,6 @@ async def handle_event(req: EventRequest):
             # 1. Recuperar estado actual del usuario
             state = await app_bot.aget_state(config)
             current_cart = state.values.get("cart", []) if state.values else []
-
-            # 2. Preparar buscador y catálogo
-            loader = CatalogLoader()
-            productos_full = loader.get_all_products()
-            buscador_pro = ProductSearch(productos_full)
 
             # --- CASO 1: CLICK EN CATEGORÍA ---
             if req.type == "category_click":
@@ -50,13 +40,16 @@ async def handle_event(req: EventRequest):
             
             # --- CASO 2: CLICK EN PRODUCTO (DETALLES) ---
             elif req.type == "product_click":
-                p_info = None
-                if req.product_id:
-                    p_info = next((p for p in productos_full if str(p.get("id")) == str(req.product_id)), None)
-                
-                if not p_info and req.product_name:
-                    res = buscador_pro.search(req.product_name)
-                    p_info = res[0] if res else None
+                # Buscamos el producto en Supabase por ID o Nombre
+                try:
+                    if req.product_id:
+                        res = supabase.table("products").select("*").eq("id", req.product_id).execute()
+                    else:
+                        res = supabase.table("products").select("*").ilike("nombre", f"%{req.product_name}%").execute()
+                    
+                    p_info = res.data[0] if res.data else None
+                except:
+                    p_info = None
 
                 nombre = p_info.get('nombre', 'Producto') if p_info else "Producto"
                 desc = p_info.get('descripcion', 'Insumo odontológico de alta calidad.') if p_info else ""
@@ -70,23 +63,33 @@ async def handle_event(req: EventRequest):
                     f"💰 **Precio unitario:** ${precio}\n\n"
                     "¡Puedes sumarlo a tu pedido con el botón **(+)**!"
                 )
+                # Actualizamos la memoria del bot para que sepa qué está viendo el usuario
                 await app_bot.aupdate_state(config, {"messages": [{"role": "assistant", "content": f"Viendo detalles de {nombre}"}]}, as_node="llm")
                 return {"status": "success", "response": res_text}
 
-            # --- CASO 3: AGREGAR AL CARRITO ---
-            elif req.type == "add_to_cart":
-                product_name = req.product_name or "Producto"
-                current_cart.append(product_name)
-                
+            # --- CASO 3: AGREGAR AL CARRITO / VER CARRITO ---
+            elif req.type in ["add_to_cart", "view_cart"]:
+                if req.type == "add_to_cart":
+                    product_name = req.product_name or "Producto"
+                    current_cart.append(product_name)
+
+                if not current_cart:
+                    return {"status": "success", "response": "Tu carrito está vacío.", "action": {"type": "clear_cart"}}
+
+                # Buscamos precios actualizados en Supabase para el resumen
                 conteo = Counter(current_cart)
+                try:
+                    res_prices = supabase.table("products").select("nombre, precio").in_("nombre", list(conteo.keys())).execute()
+                    precios_db = {p['nombre']: p['precio'] for p in res_prices.data}
+                except:
+                    precios_db = {}
+
                 lineas_chat = []
                 lineas_wa = []
                 total = 0
 
                 for nombre, cant in conteo.items():
-                    res = buscador_pro.search(nombre)
-                    p_data = res[0] if res else None
-                    precio = float(p_data.get("precio", 0)) if p_data else 0
+                    precio = float(precios_db.get(nombre, 0))
                     sub = precio * cant
                     total += sub
                     p_f = int(precio) if precio % 1 == 0 else precio
@@ -95,99 +98,36 @@ async def handle_event(req: EventRequest):
 
                 total_f = int(total) if total % 1 == 0 else round(total, 2)
                 
-                # --- GENERAMOS EL LINK PARA EL BOTÓN VERDE ---
+                # Datos del Cliente para el link de WhatsApp
                 cust = req.customer_data or {}
                 n_c = cust.get("nombre", "Cliente")
                 t_c = cust.get("telefono", "-")
                 l_c = cust.get("localidad", "-")
+                e_c = cust.get("email", "-")
                 
-                texto_wa = f"--- NUEVO PEDIDO ---\n\nCLIENTE: *{n_c}*\nTEL: *{t_c}*\n\nDETALLE:\n" + "\n".join(lineas_wa) + f"\n\nTOTAL: *${total_f}*"
+                texto_wa = (
+                    "--- NUEVO PEDIDO ---\n\n"
+                    f"CLIENTE: *{n_c}*\nTEL: *{t_c}*\nLOC: *{l_c}*\n\n"
+                    "DETALLE:\n" + "\n".join(lineas_wa) + 
+                    f"\n\nTOTAL: *${total_f}*"
+                )
                 link_whatsapp = f"https://wa.me/5493513590425?text={urllib.parse.quote(texto_wa)}"
                 
-                res_text = (
-                    f"✅ **{product_name}** agregado.\n\n"
-                    f"**Tu pedido actual:**\n" + "\n".join(lineas_chat) + 
-                    f"\n\n**TOTAL: ${total_f}**\n"
-                    "¿Necesitás algo más o lo enviamos?"
-                )
+                if req.type == "add_to_cart":
+                    res_text = f"✅ **{req.product_name}** agregado.\n\n**Pedido actual:**\n" + "\n".join(lineas_chat) + f"\n\n**TOTAL: ${total_f}**"
+                else:
+                    res_text = (
+                        f"📋 **RESUMEN DE ENTREGA**\n"
+                        f"👤 {n_c} | 📞 {t_c}\n📍 {l_c}\n---\n"
+                        f"🛒 **PRODUCTOS:**\n" + "\n".join(lineas_chat) + 
+                        f"\n\n**TOTAL: ${total_f}**"
+                    )
 
+                # Guardamos el carrito actualizado en la memoria de LangGraph
                 await app_bot.aupdate_state(config, {
                     "cart": current_cart,
                     "messages": [{"role": "assistant", "content": res_text}]
                 }, as_node="llm")
-                
-                return {
-                    "status": "success", 
-                    "response": res_text,
-                    "action": {
-                        "type": "open_whatsapp",
-                        "url": link_whatsapp, # <--- AHORA YA NO VA VACÍO
-                        "count": len(current_cart)
-                    }
-                }
-
-            # --- CASO 4: VER CARRITO (RESUMEN FINAL + WHATSAPP) ---
-            elif req.type == "view_cart":
-                if not current_cart:
-                    return {
-                        "status": "success", 
-                        "response": "🤖 **Tu carrito está vacío.**\n\n¡Elegí algo rico para empezar!",
-                        "action": {"type": "clear_cart"} 
-                    }
-                
-                # A. Datos del Cliente (Los 4 Fantásticos)
-                cust = req.customer_data or {}
-                nombre_c = cust.get("nombre", "Cliente")
-                tel_c = cust.get("telefono", "-")  # <--- CORREGIDO
-                email_c = cust.get("email", "-")
-                loc_c = cust.get("localidad", "-")
-
-                # B. Procesar productos para el resumen
-                conteo = Counter(current_cart)
-                lineas_chat = []
-                lineas_wa = []
-                total = 0
-
-                for nombre, cant in conteo.items():
-                    res = buscador_pro.search(nombre)
-                    p_data = res[0] if res else None
-                    precio = float(p_data.get("precio", 0)) if p_data else 0
-                    sub = precio * cant
-                    total += sub
-                    
-                    p_f = int(precio) if precio % 1 == 0 else precio
-                    lineas_chat.append(f"• {cant}x {nombre} | ${p_f} c/u")
-                    lineas_wa.append(f"• {cant}x {nombre} (${p_f} c/u)")
-
-                total_f = int(total) if total % 1 == 0 else round(total, 2)
-                
-                # C. Construir el mensaje de WhatsApp estructurado
-                texto_wa = (
-                    "--- NUEVO PEDIDO DE OSVI ---\n\n"
-                    f"CLIENTE: *{nombre_c}*\n"
-                    f"WHATSAPP: *{tel_c}*\n"  # <--- INCLUIDO EN WA
-                    f"EMAIL: {email_c}\n"
-                    f"ENTREGA EN: *{loc_c}*\n\n"
-                    f"----------------------------\n"
-                    "DETALLE DEL PEDIDO:\n" + "\n".join(lineas_wa) + "\n\n"
-                    "----------------------------\n"
-                    f"TOTAL A PAGAR: *${total_f}*"
-                )
-                
-                # Número de la tienda
-                link_whatsapp = f"https://wa.me/5493513590425?text={urllib.parse.quote(texto_wa)}"
-                
-                # D. Respuesta visual para el chat (Incluyendo el Teléfono)
-                res_text = (
-                    f"📋 **RESUMEN DE ENTREGA**\n"
-                    f"👤 {nombre_c} | 📞 {tel_c}\n"  # <--- CORREGIDO: SE VE EN EL CHAT
-                    f"📍 {loc_c} | 📧 {email_c}\n"
-                    f"--- \n"
-                    f"🛒 **PRODUCTOS:**\n" + 
-                    "\n".join(lineas_chat) + 
-                    f"\n\n**TOTAL: ${total_f}**\n\n"
-                    f"💡 _¿Algo está mal?_ <button onclick='window.editCustomerData()' style='padding:4px 8px; font-size:11px; cursor:pointer; border-radius:4px; border:1px solid #ccc; background:#f9f9f9; font-weight:bold;'>✏️ Corregir mis datos</button>"
-                )
                 
                 return {
                     "status": "success", 
@@ -203,7 +143,6 @@ async def handle_event(req: EventRequest):
         print(f"❌ Error en event_api: {e}")
         return {"status": "error", "message": str(e)}
 
-
 @router.get("/cart_status/{user_id}")
 async def get_cart_status(user_id: str):
     try:
@@ -211,21 +150,7 @@ async def get_cart_status(user_id: str):
             app_bot = app_workflow.compile(checkpointer=memory)
             config = {"configurable": {"thread_id": user_id}}
             state = await app_bot.aget_state(config)
-            
             current_cart = state.values.get("cart", []) if state.values else []
-            
-            if not current_cart:
-                return {"status": "empty", "count": 0}
-
-            # Si hay algo, devolvemos la acción para que el JS dibuje los botones
-            return {
-                "status": "has_items",
-                "count": len(current_cart),
-                "action": {
-                    "type": "open_whatsapp",
-                    "count": len(current_cart)
-                    # El link se generará cuando el usuario haga click o ver carrito
-                }
-            }
-    except Exception as e:
-        return {"status": "error", "message": str(e)}
+            return {"status": "ok", "count": len(current_cart)}
+    except:
+        return {"status": "error", "count": 0}

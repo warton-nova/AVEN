@@ -1,74 +1,58 @@
-import sys
 import os
-import asyncio
+from fastapi import FastAPI, Request
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 
-# Importamos el workflow y la ruta de la DB desde tu builder
-from app.core.graph_builder import app_workflow, db_path
-from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+# Importamos tus rutas de API
+from app.api.chat_api import router as chat_router
+from app.api.products_api import router as products_router
+from app.api.event_api import router as event_router
 
-async def iniciar_asistente():
-    # 1. Cargar configuración
-    load_dotenv()
-    
-    # 2. Capturar la versión (Podés usar esto para cargar diferentes grafos en el futuro)
-    version = sys.argv[1].lower() if len(sys.argv) > 1 else "estable"
-    print(f"\n--- 🤖 SISTEMA AVEN: Iniciando modo [{version.upper()}] ---")
-    print(f"--- 💾 Memoria activa en: {os.path.basename(db_path)} ---")
+# 1. Cargar configuración
+load_dotenv()
 
-    # 3. Abrimos la conexión a la base de datos persistente
-    async with AsyncSqliteSaver.from_conn_string(db_path) as memory:
-        
-        # 4. Compilamos el bot con la memoria
-        app_bot = app_workflow.compile(checkpointer=memory)
-        
-        '''# ID de sesión fijo para la consola (podrías cambiarlo para probar chats nuevos)
-        config = {"configurable": {"thread_id": "usuario_consola_01"}}
-        print(f"\nOsvi ({version}) está listo. Escribí 'salir' para terminar.\n")'''
+app = FastAPI(title="AVEN API - OLB Dental", version="2.5")
 
-        # En lugar de un ID fijo, pedimos un nombre o ID
-        cliente_id = input("Introduce ID de Cliente (ej: Juan o 1234): ")
-        config = {"configurable": {"thread_id": cliente_id}}
-        print(f"\nOsvi ({version}) hablando con {cliente_id}. 'salir' para terminar.\n")
+# 2. Configuración de CORS (Para que tu frontend pueda hablar con el backend)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
-        while True:
-            # El input de Python es sincrónico, lo usamos normal
-            user_input = input("Cliente: ")
-            
-            if user_input.lower() in ["salir", "exit", "quit"]:
-                break
+# --- RUTAS DE LA API ---
+app.include_router(chat_router)
+app.include_router(products_router)
+app.include_router(event_router)
 
-            # Preparamos la entrada para el grafo
-            inputs = {"messages": [{"role": "user", "content": user_input}]}
-            
-            print("\nOsvi pensando...", end="\r")
+# 3. SILENCIAR 404 (Favicon y DevTools)
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon():
+    # Si tienes un icono en web/images/favicon.ico lo enviamos, si no, respuesta vacía
+    file_path = "web/images/favicon.ico"
+    if os.path.exists(file_path):
+        return FileResponse(file_path)
+    return JSONResponse(status_code=204, content={}) # 204 = No Content (sin error)
 
-            # 5. Ejecutamos el grafo de forma asíncrona
-            # Usamos astream para poder capturar la respuesta final
-            async for output in app_bot.astream(inputs, config=config):
-                for node_name, state_update in output.items():
-                    # Solo nos interesa mostrar el mensaje final del redactor/llm
-                    if "messages" in state_update:
-                        msg = state_update["messages"][-1]
-                        
-                        # Extraemos el contenido (robusto: dict o objeto)
-                        content = msg.content if hasattr(msg, 'content') else msg.get('content')
-                        
-                        # Verificamos que sea el Asistente el que habla
-                        is_ai = (hasattr(msg, 'type') and msg.type == 'ai') or \
-                                (isinstance(msg, dict) and msg.get('role') == 'assistant')
-                        
-                        if content and is_ai:
-                            # Imprimimos la respuesta final
-                            print(f"\nOsvi: {content}\n")
+@app.get("/.well-known/appspecific/com.chrome.devtools.json", include_in_schema=False)
+async def chrome_devtools():
+    return JSONResponse(status_code=204, content={})
 
-    print("\n👋 Memoria guardada. ¡Hasta luego!")
+# 4. SERVIR ARCHIVOS ESTÁTICOS (Tu carpeta /web)
+# Esto hace que http://localhost:8000/web/ muestre tu sitio
+app.mount("/web", StaticFiles(directory="web", html=True), name="web")
+
+# Redirección opcional: Si entras a la raíz, te manda a la web
+@app.get("/")
+async def root():
+    return FileResponse("web/index.html")
 
 if __name__ == "__main__":
-    try:
-        # En Python 3.13, asyncio.run es la forma estándar de iniciar
-        asyncio.run(iniciar_asistente())
-    except KeyboardInterrupt:
-        print("\n\n👋 Saliendo de AVEN... ¡Hasta luego!")
-    except Exception as e:
-        print(f"❌ Error inesperado: {e}")
+    import uvicorn
+    print("\n--- 🚀 INICIANDO SERVIDOR WEB AVEN ---")
+    print("--- 🌍 Accede a: http://localhost:8000/web ---")
+    uvicorn.run(app, host="0.0.0.0", port=8000)

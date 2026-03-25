@@ -7,6 +7,7 @@
     --bg-light: #f4f7f6;
     --text-dark: #333;
     --white: #ffffff;
+    --shadow: 0 2px 10px rgba(0,0,0,0.1);
 }
 
 * {
@@ -17,16 +18,19 @@
 
 body, html {
     height: 100%;
+    width: 100%;
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     background-color: var(--bg-light);
-    overflow: hidden; /* Evita scroll doble en PC */
+    color: var(--text-dark);
 }
 
-/* --- LAYOUT PRINCIPAL (FLEXBOX) --- */
+/* --- LAYOUT PRINCIPAL --- */
 .app-container {
     display: flex;
+    flex-direction: row;
     height: 100vh;
     width: 100vw;
+    overflow: hidden; /* Evita scroll doble en PC */
 }
 
 /* --- SECCIÓN CATÁLOGO (Izquierda) --- */
@@ -36,6 +40,7 @@ body, html {
     padding: 30px;
     background: var(--white);
     border-right: 1px solid #ddd;
+    -webkit-overflow-scrolling: touch;
 }
 
 h1, h2 {
@@ -57,6 +62,7 @@ hr {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
     gap: 12px;
+    margin-bottom: 10px;
 }
 
 .category-card {
@@ -72,6 +78,7 @@ hr {
 .category-card:hover {
     transform: translateY(-3px);
     border-color: var(--secondary-color);
+    box-shadow: var(--shadow);
 }
 
 .category-card img {
@@ -82,14 +89,16 @@ hr {
 }
 
 .category-card span {
-    font-size: 0.8rem;
+    display: block;
+    font-size: 0.75rem;
     font-weight: bold;
+    color: var(--primary-color);
 }
 
-/* --- PRODUCTOS (Imágenes Controladas) --- */
+/* --- PRODUCTOS --- */
 #products {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
     gap: 20px;
 }
 
@@ -106,18 +115,23 @@ hr {
     box-shadow: 0 2px 5px rgba(0,0,0,0.03);
 }
 
+.product-card:hover {
+    transform: scale(1.02);
+}
+
 .product-card img {
-    height: 110px; /* Tamaño fijo para que no sean gigantes */
+    height: 100px;
     width: 100%;
     object-fit: contain;
     margin-bottom: 10px;
 }
 
 .product-card h4 {
-    font-size: 0.9rem;
-    height: 35px;
+    font-size: 0.85rem;
+    height: 40px;
     overflow: hidden;
-    margin-bottom: 5px;
+    margin-bottom: 10px;
+    color: var(--primary-color);
 }
 
 /* --- SECCIÓN CHAT (Derecha) --- */
@@ -128,28 +142,33 @@ hr {
     flex-direction: column;
     padding: 20px;
     border-left: 1px solid #ddd;
+    height: 100%;
+}
+
+.chat-header {
+    margin-bottom: 15px;
 }
 
 .cart-actions {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    margin-bottom: 15px;
+    margin-top: 10px;
 }
 
 .btn-action {
     width: 100%;
-    padding: 12px;
-    border-radius: 25px;
+    padding: 10px;
+    border-radius: 20px;
     border: none;
     font-weight: bold;
     cursor: pointer;
     font-size: 13px;
-    box-shadow: 0 3px 6px rgba(0,0,0,0.1);
+    transition: opacity 0.2s;
 }
 
+.btn-action:active { transform: scale(0.98); }
 .btn-blue { background: var(--secondary-color); color: white; }
-.btn-green { background: var(--success-color); color: white; text-decoration: none; text-align: center;}
 .btn-red { background: var(--danger-color); color: white; }
 
 #chatBox {
@@ -164,13 +183,29 @@ hr {
     flex-direction: column;
 }
 
+/* Burbujas de chat */
 #chatBox p {
-    margin-bottom: 12px;
+    margin-bottom: 10px;
     padding: 10px 14px;
-    border-radius: 12px;
+    border-radius: 15px;
     font-size: 0.9rem;
     line-height: 1.4;
-    max-width: 90%;
+    max-width: 85%;
+    word-wrap: break-word;
+}
+
+.user-msg {
+    align-self: flex-end;
+    background-color: var(--secondary-color);
+    color: white;
+    border-bottom-right-radius: 2px !important;
+}
+
+.bot-msg {
+    align-self: flex-start;
+    background-color: #e9ecef;
+    color: var(--text-dark);
+    border-bottom-left-radius: 2px !important;
 }
 
 /* --- INPUT --- */
@@ -184,10 +219,11 @@ hr {
     padding: 12px;
     border-radius: 8px;
     border: 1px solid #ddd;
+    outline: none;
 }
 
 #chatInput button {
-    padding: 0 20px;
+    padding: 0 15px;
     background: var(--primary-color);
     color: white;
     border: none;
@@ -197,32 +233,69 @@ hr {
 }
 
 /* --- MODAL ESTILOS --- */
-.modal-content {
-    background:white; 
-    padding:25px; 
-    border-radius:15px; 
-    width:95%; 
-    max-width:450px;
+#customerModal {
+    display: flex;
 }
+
+.modal-content {
+    background: white;
+    padding: 25px;
+    border-radius: 15px;
+    width: 90%;
+    max-width: 450px;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+}
+
+.modal-content h3 { margin-bottom: 15px; }
 
 .modal-content input {
-    width:100%; 
-    padding:12px; 
-    margin-bottom:10px; 
-    border:1px solid #ddd; 
-    border-radius:8px;
+    width: 100%;
+    padding: 12px;
+    margin-bottom: 12px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    font-size: 14px;
 }
 
-.btn-confirm { width:100%; padding:15px; background:#3498db; color:white; border:none; border-radius:8px; font-weight:bold; cursor:pointer;}
-.summary-box { background:#f9f9f9; padding:15px; border-radius:8px; border:1px solid #eee; margin-bottom:15px; font-size:14px; }
-.btn-edit { flex:1; padding:12px; background:#bdc3c7; color:white; border:none; border-radius:8px; font-weight:bold; cursor:pointer;}
-.btn-whatsapp-final { flex:2; text-decoration:none; text-align:center; padding:12px; background:#25d366; color:white; border:none; border-radius:8px; font-weight:bold; }
+.btn-confirm { width: 100%; padding: 15px; background: var(--secondary-color); color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
+.summary-box { background: #f9f9f9; padding: 15px; border-radius: 8px; border: 1px solid #eee; margin-bottom: 15px; font-size: 14px; line-height: 1.6; }
+.btn-edit { flex: 1; padding: 12px; background: #bdc3c7; color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
+.btn-whatsapp-final { flex: 2; text-decoration: none; text-align: center; padding: 12px; background: var(--success-color); color: white; border-radius: 8px; font-weight: bold; }
 
-/* --- RESPONSIVIDAD (MÓVIL) --- */
+/* --- RESPONSIVIDAD MÓVIL (AJUSTE AUTOMÁTICO) --- */
 @media (max-width: 850px) {
-    body, html { overflow: auto; }
-    .app-container { flex-direction: column; height: auto; }
-    .chat-section { width: 100%; height: 600px; }
-    .catalog-section { border-right: none; }
-    #products { grid-template-columns: repeat(2, 1fr); }
+    .app-container {
+        flex-direction: column;
+        height: auto;
+        overflow-y: auto;
+    }
+
+    .catalog-section {
+        width: 100%;
+        height: auto;
+        border-right: none;
+        border-bottom: 2px solid #eee;
+        padding: 15px;
+        overflow-y: visible;
+    }
+
+    .chat-section {
+        width: 100%;
+        height: 80vh; /* El chat toma gran parte de la pantalla abajo */
+        border-left: none;
+        padding: 15px;
+    }
+
+    #categories {
+        grid-template-columns: repeat(3, 1fr); /* 3 categorías por fila */
+    }
+
+    #products {
+        grid-template-columns: repeat(2, 1fr); /* 2 productos por fila */
+        gap: 10px;
+    }
+
+    h1 { font-size: 1.5rem; text-align: center; }
 }

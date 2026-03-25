@@ -25,3 +25,14 @@ database.sqlite
 
 # VS Code (Opcional, guarda configuraciones de tu editor)
 .vscode/
+
+# Distribución / Construcción
+dist/
+build/
+
+# Archivos de entorno de Node (por si usas alguna herramienta de JS)
+node_modules/
+npm-debug.log*
+
+# Archivos temporales de Render (opcional)
+.render/

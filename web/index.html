@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>AVEN Demo Store - OLB Dental</title>
     <link rel="stylesheet" href="style.css">
     <link rel="icon" href="favicon.ico">
@@ -40,7 +40,7 @@
             <div id="chatBox"></div>
 
             <div id="chatInput">
-                <input type="text" id="messageInput" placeholder="Preguntale algo al asistente...">
+                <input type="text" id="messageInput" placeholder="Preguntale algo a Osvi...">
                 <button onclick="sendChat()" id="sendBtn">Enviar</button>
             </div>
         </aside>
@@ -49,7 +49,7 @@
     <div id="customerModal" style="display:none; position:fixed; z-index:9999; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.8); align-items:center; justify-content:center;">
         <div class="modal-content">
             <div id="modalFormView">
-                <h3 style="margin:0 0 10px 0; color:#2c3e50; text-align:center;">🚚 Datos de Entrega</h3>
+                <h3>🚚 Datos de Entrega</h3>
                 <input type="text" id="modalName" placeholder="Nombre Completo">
                 <input type="tel" id="modalPhone" placeholder="WhatsApp (ej: 1122334455)">
                 <input type="email" id="modalEmail" placeholder="Email (ej: juan@mail.com)">
@@ -58,14 +58,14 @@
             </div>
 
             <div id="modalSummaryView" style="display:none;">
-                <h3 style="margin:0 0 15px 0; color:#2c3e50; text-align:center;">📋 Resumen de tu Pedido</h3>
+                <h3>📋 Resumen de tu Pedido</h3>
                 <div id="summaryContent" class="summary-box"></div>
                 <div style="display:flex; gap:10px;">
                     <button onclick="window.editCustomerData()" class="btn-edit">✏️ Editar</button>
                     <a id="btnFinalWhatsApp" href="#" class="btn-whatsapp-final">Enviar a WhatsApp ✅</a>
                 </div>
                 <p style="text-align:center; margin-top:15px;">
-                    <a href="javascript:void(0)" onclick="document.getElementById('customerModal').style.display='none'" style="color:#7f8c8d; font-size:12px;">Seguir comprando</a>
+                    <a href="javascript:void(0)" onclick="document.getElementById('customerModal').style.display='none'" style="color:#7f8c8d; font-size:12px; text-decoration: none;">Seguir comprando</a>
                 </p>
             </div>
         </div>
