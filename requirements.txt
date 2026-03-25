@@ -3,3 +3,7 @@ uvicorn
 supabase
 python-dotenv
 httpx
+langgraph
+langchain-openai
+langchain-core
+aiosqlite
