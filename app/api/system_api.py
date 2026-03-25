@@ -3,6 +3,7 @@ from fastapi import APIRouter
 router = APIRouter()
 
 
-@router.get("/")
+# Cambiamos "/" por "/status" para que no bloquee el index.html
+@router.get("/status")
 def root():
     return {"status": "AVEN API running ok"}
