@@ -129,25 +129,51 @@ function handleAction(result, eventType) {
     const btnClear = document.getElementById("btnClearCart");
     const btnViewCart = document.getElementById("btnViewCart");
 
-    if (eventType === "view_cart") {
-        document.getElementById("modalFormView").style.display = "none";
-        document.getElementById("modalSummaryView").style.display = "block";
-        document.getElementById("customerModal").style.display = "flex";
+    if (eventType === "view_cart" || eventType === "add_to_cart") {
+        // Si es ver carrito, mostramos el modal
+        if (eventType === "view_cart") {
+            document.getElementById("modalFormView").style.display = "none";
+            document.getElementById("modalSummaryView").style.display = "block";
+            document.getElementById("customerModal").style.display = "flex";
+        }
 
         const summaryBox = document.getElementById("summaryContent");
-        if (summaryBox && result.response) {
-            summaryBox.innerHTML = result.response.replace(/\n/g, "<br>");
+        
+        // --- NUEVA LÓGICA PARA DIBUJAR EL PEDIDO ---
+        if (summaryBox && action.products) {
+            let tablaHTML = `<h4>Resumen de tu Pedido:</h4>
+                             <table style="width:100%; border-collapse: collapse; font-size: 14px;">
+                             <tr style="border-bottom: 1px solid #ddd; text-align: left;">
+                                <th style="padding: 8px;">Prod.</th>
+                                <th style="padding: 8px;">Cant.</th>
+                                <th style="padding: 8px;">Subt.</th>
+                             </tr>`;
+            
+            action.products.forEach(p => {
+                tablaHTML += `
+                    <tr style="border-bottom: 1px dotted #eee;">
+                        <td style="padding: 8px;">${p.name}</td>
+                        <td style="padding: 8px;">x${p.qty}</td>
+                        <td style="padding: 8px;">$${p.subtotal.toLocaleString()}</td>
+                    </tr>`;
+            });
+
+            tablaHTML += `</table>
+                          <p style="text-align: right; font-weight: bold; margin-top: 10px; font-size: 16px;">
+                            TOTAL: $${result.total.toLocaleString()}
+                          </p>`;
+            
+            summaryBox.innerHTML = tablaHTML;
         }
 
         const btnFinalWA = document.getElementById("btnFinalWhatsApp");
         if (btnFinalWA && action.url) {
             btnFinalWA.href = action.url;
         }
-        return; 
     }
 
-    // Activamos botones si se agrega algo o si el server lo pide
-    if (eventType === "add_to_cart" || action.type === "open_whatsapp") {
+    // Lógica de visibilidad de botones
+    if (eventType === "add_to_cart" || action.type === "open_whatsapp" || result.cart_count > 0) {
         if (btnClear) btnClear.style.display = "block";
         if (btnViewCart) btnViewCart.style.display = "block";
     }

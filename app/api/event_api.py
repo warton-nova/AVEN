@@ -17,101 +17,93 @@ class EventRequest(BaseModel):
     category: Optional[str] = None
     product_id: Optional[str] = None
     product_name: Optional[str] = None
-    customer_data: Optional[dict] = None
+
+# Función auxiliar para no repetir lógica de precios
+async def get_cart_details(cart_items: list):
+    if not cart_items:
+        return [], 0
+    
+    conteo = Counter(cart_items)
+    try:
+        # Buscamos en Supabase los precios de los productos que están en el carrito
+        res = supabase.table("products").select("nombre, precio").in_("nombre", list(conteo.keys())).execute()
+        precios_db = {p['nombre']: float(p['precio']) for p in res.data}
+    except Exception as e:
+        print(f"❌ Error consultando precios: {e}")
+        precios_db = {}
+
+    lista_detallada = []
+    total_acumulado = 0
+    
+    for nombre, cantidad in conteo.items():
+        precio = precios_db.get(nombre, 0)
+        subtotal = precio * cantidad
+        total_acumulado += subtotal
+        lista_detallada.append({
+            "name": nombre,
+            "qty": cantidad,
+            "price": precio,
+            "subtotal": subtotal
+        })
+    
+    return lista_detallada, total_acumulado
 
 @router.post("/event")
 async def handle_event(req: EventRequest):
     try:
         async with AsyncSqliteSaver.from_conn_string(db_path) as memory:
-            # Compilamos con el checkpointer para acceder a la memoria del usuario
             app_bot = app_workflow.compile(checkpointer=memory)
             config = {"configurable": {"thread_id": req.user_id}}
             
-            # 1. Recuperar estado actual
+            # 1. Recuperar estado actual del carrito
             state = await app_bot.aget_state(config)
             current_cart = state.values.get("cart", []) if state.values else []
 
-            # --- CASO 1: CLICK EN CATEGORÍA ---
+            # --- LÓGICA SEGÚN EL TIPO DE EVENTO ---
+            res_text = ""
+            
             if req.type == "category_click":
                 cat = req.category or "esta sección"
                 res_text = f"¡Excelente elección! La sección de **{cat}** tiene productos de alta calidad."
-                
-                # Le avisamos a Osvi qué está viendo el usuario
-                await app_bot.aupdate_state(config, {
-                    "messages": [{"role": "system", "content": f"(Sistema: El usuario entró a la categoría {cat})"}]
-                }, as_node="agent")
-                
-                return {"status": "success", "response": res_text}
             
-            # --- CASO 2: CLICK EN PRODUCTO (DETALLES) ---
             elif req.type == "product_click":
-                try:
-                    if req.product_id:
-                        res = supabase.table("products").select("*").eq("id", req.product_id).execute()
-                    else:
-                        res = supabase.table("products").select("*").ilike("nombre", f"%{req.product_name}%").execute()
-                    p_info = res.data[0] if res.data else None
-                except:
-                    p_info = None
+                res_text = f"🔍 Viendo detalles de **{req.product_name}**."
 
-                nombre = p_info.get('nombre', 'Producto') if p_info else "Producto"
-                precio = p_info.get('precio', 'Consultar')
-                res_text = f"🔍 Viendo detalles de **{nombre}** (${precio})."
+            elif req.type == "add_to_cart":
+                if req.product_name:
+                    current_cart.append(req.product_name)
+                    res_text = f"✅ **{req.product_name}** agregado al pedido."
+            
+            elif req.type == "view_cart":
+                res_text = "Aquí tienes el resumen de tu pedido:"
 
-                # Sincronizamos con el cerebro de Osvi
-                await app_bot.aupdate_state(config, {
-                    "messages": [{"role": "system", "content": f"(Sistema: El usuario está viendo el producto {nombre})"}]
-                }, as_node="agent")
-                
-                return {"status": "success", "response": res_text}
+            # 2. CALCULAR DESGLOSE FINAL (Para que el frontend no esté vacío)
+            productos_detalle, total_final = await get_cart_details(current_cart)
 
-            # --- CASO 3: AGREGAR AL CARRITO / VER CARRITO ---
-            elif req.type in ["add_to_cart", "view_cart"]:
-                if req.type == "add_to_cart":
-                    p_name = req.product_name or "Producto"
-                    current_cart.append(p_name)
-                    res_text = f"✅ **{p_name}** agregado al pedido."
-                    # El mensaje clave para que Osvi no se cuelgue:
-                    osvi_memory_update = {"role": "system", "content": f"(Sistema: El usuario agregó {p_name} mediante un botón. El carrito actual tiene: {current_cart})"}
-                else:
-                    res_text = "Aquí tienes el resumen de tu pedido:"
-                    osvi_memory_update = {"role": "system", "content": "(Sistema: El usuario pidió ver el carrito)"}
+            # 3. ACTUALIZAR ESTADO DE OSVI (Para que el chat sepa qué pasó)
+            # Agregamos un mensaje de sistema para que Osvi esté al tanto del clic
+            sys_msg = f"(Sistema: El usuario interactuó vía {req.type}. Carrito actual: {current_cart})"
+            
+            await app_bot.aupdate_state(config, {
+                "cart": current_cart,
+                "total_price": total_final,
+                "messages": [{"role": "system", "content": sys_msg}]
+            }, as_node="agent")
 
-                # Cálculo de totales (Lógica de negocio)
-                conteo = Counter(current_cart)
-                try:
-                    res_prices = supabase.table("products").select("nombre, precio").in_("nombre", list(conteo.keys())).execute()
-                    precios_db = {p['nombre']: p['precio'] for p in res_prices.data}
-                except:
-                    precios_db = {}
-
-                total = sum(float(precios_db.get(n, 0)) * c for n, c in conteo.items())
-                
-                # Actualizamos TODO el estado de una
-                await app_bot.aupdate_state(config, {
-                    "cart": current_cart,
-                    "total_price": total,
-                    "messages": [osvi_memory_update]
-                }, as_node="agent")
-                
-                return {
-                    "status": "success", 
-                    "response": res_text,
-                    "cart_count": len(current_cart),
-                    "total": total
+            # 4. RESPUESTA PARA EL FRONTEND
+            # 'action' es lo que el JS usará para dibujar el modal
+            return {
+                "status": "success",
+                "response": res_text,
+                "cart_count": len(current_cart),
+                "total": total_final,
+                "action": {
+                    "type": "open_cart" if req.type in ["add_to_cart", "view_cart"] else "none",
+                    "products": productos_detalle,
+                    "total": total_final
                 }
+            }
 
     except Exception as e:
-        print(f"❌ Error crítico en event_api: {e}")
+        print(f"❌ Error en event_api: {e}")
         return {"status": "error", "message": str(e)}
-
-@router.get("/cart_status/{user_id}")
-async def get_cart_status(user_id: str):
-    try:
-        async with AsyncSqliteSaver.from_conn_string(db_path) as memory:
-            app_bot = app_workflow.compile(checkpointer=memory)
-            state = await app_bot.aget_state({"configurable": {"thread_id": user_id}})
-            cart = state.values.get("cart", []) if state.values else []
-            return {"status": "ok", "count": len(cart)}
-    except:
-        return {"status": "error", "count": 0}
