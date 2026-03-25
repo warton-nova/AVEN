@@ -24,6 +24,7 @@ class EventRequest(BaseModel):
 async def handle_event(req: EventRequest):
     try:
         async with AsyncSqliteSaver.from_conn_string(db_path) as memory:
+            # CORRECCIÓN: app_workflow ahora es un StateGraph, lo compilamos con memoria aquí
             app_bot = app_workflow.compile(checkpointer=memory)
             config = {"configurable": {"thread_id": req.user_id}}
             
@@ -35,12 +36,11 @@ async def handle_event(req: EventRequest):
             if req.type == "category_click":
                 cat = req.category or "esta sección"
                 res_text = f"¡Excelente elección! La sección de **{cat}** tiene productos de alta calidad. ¿Buscas algo específico aquí?"
-                await app_bot.aupdate_state(config, {"messages": [{"role": "assistant", "content": res_text}]}, as_node="llm")
+                await app_bot.aupdate_state(config, {"messages": [{"role": "assistant", "content": res_text}]}, as_node="agent")
                 return {"status": "success", "response": res_text}
             
             # --- CASO 2: CLICK EN PRODUCTO (DETALLES) ---
             elif req.type == "product_click":
-                # Buscamos el producto en Supabase por ID o Nombre
                 try:
                     if req.product_id:
                         res = supabase.table("products").select("*").eq("id", req.product_id).execute()
@@ -63,8 +63,7 @@ async def handle_event(req: EventRequest):
                     f"💰 **Precio unitario:** ${precio}\n\n"
                     "¡Puedes sumarlo a tu pedido con el botón **(+)**!"
                 )
-                # Actualizamos la memoria del bot para que sepa qué está viendo el usuario
-                await app_bot.aupdate_state(config, {"messages": [{"role": "assistant", "content": f"Viendo detalles de {nombre}"}]}, as_node="llm")
+                await app_bot.aupdate_state(config, {"messages": [{"role": "assistant", "content": f"Viendo detalles de {nombre}"}]}, as_node="agent")
                 return {"status": "success", "response": res_text}
 
             # --- CASO 3: AGREGAR AL CARRITO / VER CARRITO ---
@@ -76,7 +75,6 @@ async def handle_event(req: EventRequest):
                 if not current_cart:
                     return {"status": "success", "response": "Tu carrito está vacío.", "action": {"type": "clear_cart"}}
 
-                # Buscamos precios actualizados en Supabase para el resumen
                 conteo = Counter(current_cart)
                 try:
                     res_prices = supabase.table("products").select("nombre, precio").in_("nombre", list(conteo.keys())).execute()
@@ -97,13 +95,10 @@ async def handle_event(req: EventRequest):
                     lineas_wa.append(f"• {cant}x {nombre} (${p_f} c/u)")
 
                 total_f = int(total) if total % 1 == 0 else round(total, 2)
-                
-                # Datos del Cliente para el link de WhatsApp
                 cust = req.customer_data or {}
                 n_c = cust.get("nombre", "Cliente")
                 t_c = cust.get("telefono", "-")
                 l_c = cust.get("localidad", "-")
-                e_c = cust.get("email", "-")
                 
                 texto_wa = (
                     "--- NUEVO PEDIDO ---\n\n"
@@ -123,11 +118,11 @@ async def handle_event(req: EventRequest):
                         f"\n\n**TOTAL: ${total_f}**"
                     )
 
-                # Guardamos el carrito actualizado en la memoria de LangGraph
+                # Guardamos el estado actualizado
                 await app_bot.aupdate_state(config, {
                     "cart": current_cart,
                     "messages": [{"role": "assistant", "content": res_text}]
-                }, as_node="llm")
+                }, as_node="agent")
                 
                 return {
                     "status": "success", 
