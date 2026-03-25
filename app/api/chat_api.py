@@ -9,7 +9,7 @@ from app.core.graph_builder import app_workflow, db_path
 from database import supabase 
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
-# Importamos la nueva función de sincronización de event_api
+# Importamos la función de sincronización de event_api
 from app.api.event_api import get_cart_from_supabase
 
 router = APIRouter()
@@ -50,26 +50,32 @@ async def chat(req: ChatRequest):
             productos_detalle, total_final, nombres_carrito = await get_cart_from_supabase(req.user_id)
             
             # Actualizamos el estado interno de Osvi con la realidad de la DB
-            # Le pasamos también los datos del cliente como sistema para que los sepa
+            # IMPORTANTE: Agregamos user_id al estado para que nodes.py lo pueda leer
             info_contexto = f"(Sistema: Carrito actual en DB: {nombres_carrito}. Usuario: {req.customer_data})"
             await app_bot.aupdate_state(config, {
                 "cart": nombres_carrito,
                 "total_price": total_final,
+                "user_id": req.user_id,  # <--- SE AGREGA AQUÍ
                 "messages": [{"role": "system", "content": info_contexto}]
             }, as_node="agent")
 
             final_response = "Lo siento, hubo un problema. ¿Podés repetirlo?"
             
-            # 2. Ejecutamos el streaming del grafo (Osvi responde sabiendo la verdad)
-            async for output in app_bot.astream({"messages": [{"role": "user", "content": req.message}]}, config=config):
+            # 2. Ejecutamos el streaming del grafo
+            # PASO CLAVE: Pasamos el user_id en el input inicial para los nodos
+            inputs = {
+                "messages": [{"role": "user", "content": req.message}],
+                "user_id": req.user_id  # <--- SE AGREGA AQUÍ
+            }
+
+            async for output in app_bot.astream(inputs, config=config):
                 for node_name, state_update in output.items():
                     if "messages" in state_update:
                         msg = state_update["messages"][-1]
                         if isinstance(msg, AIMessage) and msg.content:
                             final_response = msg.content
 
-            # 3. Después de que Osvi respondió (pudo haber agregado algo por chat), volvemos a sincronizar
-            # Por si Osvi agregó productos mediante herramientas (tools)
+            # 3. Post-sincronización (por si Osvi agregó cosas vía herramientas)
             productos_detalle, total_final, nombres_carrito = await get_cart_from_supabase(req.user_id)
 
             # 4. Construimos la acción para el Frontend
@@ -108,7 +114,8 @@ async def clear_cart(req: ChatRequest):
             await app_bot.aupdate_state(config, {
                 "cart": [], 
                 "messages": [], 
-                "total_price": 0
+                "total_price": 0,
+                "user_id": req.user_id # Reseteamos ID también
             }, as_node="agent") 
         return {"status": "success"}
     except Exception as e:
