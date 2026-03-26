@@ -31,78 +31,81 @@ def gestionar_carrito_supabase(nombre_producto: str, accion: str, user_id: str):
     """
     try:
         if accion == "agregar":
-            # BUSQUEDA OBLIGATORIA DEL PRECIO REAL
+            # 1. BUSQUEDA OBLIGATORIA DEL PRECIO REAL EN EL CATÁLOGO
             res_p = supabase.table("products").select("nombre, precio").ilike("nombre", f"%{nombre_producto}%").limit(1).execute()
             
             if not res_p.data:
-                return f"No se pudo agregar '{nombre_producto}' porque no se encontró en el catálogo oficial."
+                return f"No encontré '{nombre_producto}' en el catálogo. ¿Podés ser más específico?"
 
             prod_real = res_p.data[0]['nombre']
             precio_real = float(res_p.data[0]['precio'])
 
-            # INSERTAR/ACTUALIZAR CON EL ID REAL
+            # 2. VERIFICAR SI YA EXISTE PARA SUMAR (EVITAR REPETIDOS)
             res_cart = supabase.table("cart_items").select("*").eq("user_id", user_id).eq("product_name", prod_real).execute()
             
             if res_cart.data:
                 nueva_qty = res_cart.data[0]['quantity'] + 1
                 supabase.table("cart_items").update({"quantity": nueva_qty}).eq("id", res_cart.data[0]['id']).execute()
-                return f"✅ Sumé otra unidad de '{prod_real}'. Total: {nueva_qty}."
+                return f"✅ Sumé otra unidad de '{prod_real}'. Ahora tenés {nueva_qty}."
             else:
+                # 3. INSERTAR NUEVO CON EL PRECIO REAL Y EL ID TÉCNICO
                 supabase.table("cart_items").insert({
                     "user_id": user_id, 
                     "product_name": prod_real, 
                     "quantity": 1, 
-                    "price": precio_real # <--- AQUÍ GUARDAMOS EL PRECIO REAL
+                    "price": precio_real
                 }).execute()
-                return f"✅ '{prod_real}' agregado al pedido con precio ${precio_real}."
+                return f"✅ Agregué '{prod_real}' al pedido (${precio_real})."
 
         elif accion == "quitar":
             supabase.table("cart_items").delete().eq("user_id", user_id).ilike("product_name", f"%{nombre_producto}%").execute()
             return f"🗑️ Quité '{nombre_producto}' del pedido."
 
     except Exception as e:
-        return f"Error técnico: {str(e)}"
+        return f"Error técnico en la base de datos: {str(e)}"
 
 tools_list = [buscar_productos_supabase, gestionar_carrito_supabase]
 
-# --- 2. NODO DEL AGENTE ---
+# --- 2. NODO DEL AGENTE (Cerebro) ---
 def llm_node(state):
     identity = prompt_loader.load("identity.txt")
     rules = prompt_loader.load("rules.txt")
     
-    # IMPORTANTE: Tomamos el user_id que inyectamos en chat_api.py
+    # Extraemos el ID del estado (ahora que state.py lo permite)
     user_id = state.get("user_id", "u_desconocido")
     cart = state.get("cart", [])
     
+    # Le recordamos a Osvi quién es el usuario y qué tiene puesto
     system_prompt = (
         f"{identity}\n\n"
-        f"TU IDENTIDAD TÉCNICA (USA ESTO PARA LAS TOOLS):\n"
-        f"- ID de Usuario: {user_id}\n"
-        f"- Carrito actual: {cart}\n\n"
-        f"REGLA DE ORO: Siempre que uses 'gestionar_carrito_supabase', "
-        f"el parámetro 'user_id' DEBE SER EXACTAMENTE: {user_id}\n\n"
+        f"CONTEXTO ACTUAL:\n"
+        f"- ID de Usuario (user_id): {user_id}\n"
+        f"- Carrito en memoria: {cart}\n\n"
+        f"REGLA CRÍTICA: Al usar herramientas de carrito, siempre pasá el user_id: {user_id}\n"
         f"{rules}"
     )
 
     model = llm_instance.get_model().bind_tools(tools_list)
+    # Combinamos el sistema con el historial de mensajes
     messages = [SystemMessage(content=system_prompt)] + state["messages"]
+    
     return {"messages": [model.invoke(messages)]}
 
-# --- 3. NODO DE HERRAMIENTAS (EL FIX DEL 'EMPTY') ---
+# --- 3. NODO DE HERRAMIENTAS (El "Soldador" de datos) ---
 def tool_node(state):
     last_message = state["messages"][-1]
-    # Recuperamos el ID real que viene desde el chat_api
-    user_id_real = state.get("user_id", "u_default")
+    # Recuperamos el ID real que viene desde el State (inyectado en chat_api)
+    user_id_real = state.get("user_id", "u_error_fatal")
     
     results = []
     for tool_call in last_message.tool_calls:
         t_name = tool_call["name"]
         t_args = tool_call["args"].copy()
         
-        # INYECCIÓN FORZADA: Si es el carrito, pisamos cualquier valor con el ID real
+        # FIX DE SEGURIDAD: Pisamos cualquier valor que Osvi haya inventado con el ID real
         if t_name == "gestionar_carrito_supabase":
             t_args["user_id"] = user_id_real
-            print(f"DEBUG: Ejecutando Tool con ID: {user_id_real}") # Verlo en Render
+            print(f"🛠️ Tool Ejecutada: {t_name} para el usuario {user_id_real}")
             data = gestionar_carrito_supabase.invoke(t_args)
         else:
             data = buscar_productos_supabase.invoke(t_args)
