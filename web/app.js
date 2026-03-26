@@ -243,27 +243,42 @@ window.vaciarPedido = async function() {
     }
 };
 
-// --- 7. INICIALIZACIÓN ---
-document.addEventListener("DOMContentLoaded", async () => {
-    // Carga inicial de productos y categorías
+
+// --- 7. INICIALIZACIÓN (VERSIÓN PRO) ---
+document.addEventListener("DOMContentLoaded", () => {
+    // 1. Carga estética de productos
     fetch("/products").then(res => res.json()).then(data => {
         renderCategories(data.products);
         renderProducts(data.products);
     });
 
-    // Check inicial del carrito (CORREGIDO PARA ACTIVAR UI)
-    try {
-        const res = await fetch(`/cart_status/${userId}`);
-        const data = await res.json();
-        if (data.count > 0) {
-            document.getElementById("btnClearCart").style.display = "block";
-            document.getElementById("btnViewCart").style.display = "block";
-            // Actualizamos la data interna silenciosamente
-            sendEvent({ user_id: userId, type: "view_cart", customer_data: customerData });
+    // 2. Función de sincronización forzada
+    const checkCartStatus = async () => {
+        try {
+            const res = await fetch(`/cart_status/${userId}`);
+            const data = await res.json();
+            
+            if (data.count > 0) {
+                console.log("🛒 Carrito detectado, activando botones...");
+                const btnClear = document.getElementById("btnClearCart");
+                const btnView = document.getElementById("btnViewCart");
+                
+                if (btnClear) btnClear.style.display = "block";
+                if (btnView) btnView.style.display = "block";
+
+                // Esto trae la data detallada al modal sin que el usuario haga nada
+                sendEvent({ user_id: userId, type: "view_cart", customer_data: customerData });
+            }
+        } catch (err) {
+            console.error("❌ Error en sync inicial:", err);
         }
-    } catch (err) {
-        console.error("Error en check inicial:", err);
-    }
+    };
+
+    // Ejecutamos el check apenas el DOM está listo
+    checkCartStatus();
+    
+    // Y por las dudas, lo re-intentamos a los 500ms (por si el render fue lento)
+    setTimeout(checkCartStatus, 500);
 
     const input = document.getElementById("messageInput");
     if (input) {
