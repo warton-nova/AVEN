@@ -46,16 +46,28 @@ async def chat(req: ChatRequest):
             app_bot = app_workflow.compile(checkpointer=memory)
             config = {"configurable": {"thread_id": req.user_id}}
             
-            # 1. SINCRONIZACIÓN: Traemos la verdad de Supabase antes de hablar
+            # --- 1. SINCRONIZACIÓN: Traemos la verdad de Supabase ---
             productos_detalle, total_final, nombres_carrito = await get_cart_from_supabase(req.user_id)
-            
-            # Actualizamos el estado interno de Osvi con la realidad de la DB
-            # IMPORTANTE: Agregamos user_id al estado para que nodes.py lo pueda leer
-            info_contexto = f"(Sistema: Carrito actual en DB: {nombres_carrito}. Usuario: {req.customer_data})"
+
+            # Creamos un resumen legible para Osvi basado en el MISMO detalle que usa el botón
+            resumen_pedidos_osvi = "\n".join([
+                f"- {p['name']} (Cant: {p['qty']}) | Precio Unit: ${p['price']} | Subtotal: ${p['subtotal']}" 
+                for p in productos_detalle
+            ])
+
+            # Construimos el mensaje de sistema con TODO el detalle
+            info_contexto = (
+                f"SISTEMA: El pedido actual en la base de datos es:\n"
+                f"{resumen_pedidos_osvi}\n"
+                f"TOTAL ACUMULADO: ${total_final:,.2f}\n"
+                f"ID Usuario: {req.user_id}"
+            )
+
+            # Actualizamos el estado de Osvi
             await app_bot.aupdate_state(config, {
                 "cart": nombres_carrito,
                 "total_price": total_final,
-                "user_id": req.user_id,  # <--- SE AGREGA AQUÍ
+                "user_id": req.user_id,
                 "messages": [{"role": "system", "content": info_contexto}]
             }, as_node="agent")
 
@@ -100,24 +112,31 @@ async def chat(req: ChatRequest):
         print(f"❌ Error crítico en chat_api: {e}")
         return {"response": "Che, se me trabó el serrucho. ¿Me hablás de nuevo?", "action": {"type": "none"}}
 
-# --- RUTA 2: RESET TOTAL ---
+
+# --- RUTA 2: RESET TOTAL (CHAT_API.PY) ---
 @router.post("/clear_cart")
 async def clear_cart(req: ChatRequest):
     try:
-        # Borramos en Supabase
-        supabase.table("cart_items").delete().eq("user_id", req.user_id).execute()
+        print(f"🗑️ Solicitud de vaciado para: {req.user_id}")
         
-        # Borramos en la memoria de LangGraph
+        # 1. Borramos físicamente en Supabase
+        res = supabase.table("cart_items").delete().eq("user_id", req.user_id).execute()
+        
+        # 2. Vaciamos la memoria del Grafo (Checkpointer)
         async with AsyncSqliteSaver.from_conn_string(db_path) as memory:
             app_bot = app_workflow.compile(checkpointer=memory)
             config = {"configurable": {"thread_id": req.user_id}}
+            
+            # Limpiamos TODO el estado para que Osvi empiece de cero
             await app_bot.aupdate_state(config, {
                 "cart": [], 
-                "messages": [], 
                 "total_price": 0,
-                "user_id": req.user_id # Reseteamos ID también
+                "user_id": req.user_id,
+                "messages": [] # <--- Esto borra el historial de esa sesión
             }, as_node="agent") 
-        return {"status": "success"}
+            
+        return {"status": "success", "message": "Carrito y memoria reseteados"}
+        
     except Exception as e:
-        print(f"❌ Error vaciando: {e}")
-        return {"status": "error"}
+        print(f"❌ Error vaciando pedido: {e}")
+        return {"status": "error", "message": str(e)}

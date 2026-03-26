@@ -218,6 +218,37 @@ window.addToCart = function(id, name) {
     });
 };
 
+
+// --- 7. FUNCIÓN PARA VACIAR CARRITO ---
+window.vaciarPedido = async function() {
+    if (!confirm("¿Estás seguro de que querés borrar todo tu pedido?")) return;
+
+    try {
+        const response = await fetch("/clear_cart", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ 
+                user_id: userId, 
+                message: "vaciado_manual" // Requerido por el Pydantic del backend
+            })
+        });
+
+        const result = await response.json();
+
+        if (result.status === "success") {
+            alert("Pedido vaciado.");
+            // Ocultamos los botones y recargamos para que Osvi se entere
+            document.getElementById("btnClearCart").style.display = "none";
+            document.getElementById("btnViewCart").style.display = "none";
+            location.reload(); 
+        } else {
+            alert("Error al vaciar: " + result.message);
+        }
+    } catch (error) {
+        console.error("❌ Error vaciando pedido:", error);
+    }
+};
+
 // --- 6. INICIALIZACIÓN ---
 document.addEventListener("DOMContentLoaded", () => {
     // Carga inicial de productos y categorías
@@ -239,3 +270,34 @@ document.addEventListener("DOMContentLoaded", () => {
         input.addEventListener("keypress", (e) => { if (e.key === "Enter") sendChat(); });
     }
 });
+
+
+// --- 7. FUNCIÓN PARA VACIAR CARRITO ---
+window.vaciarPedido = async function() {
+    if (!confirm("¿Estás seguro de que querés borrar todo tu pedido?")) return;
+
+    try {
+        const response = await fetch("/clear_cart", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ 
+                user_id: userId, 
+                message: "vaciado_manual" // Requerido por el Pydantic del backend
+            })
+        });
+
+        const result = await response.json();
+
+        if (result.status === "success") {
+            alert("Pedido vaciado.");
+            // Ocultamos los botones y recargamos para que Osvi se entere
+            document.getElementById("btnClearCart").style.display = "none";
+            document.getElementById("btnViewCart").style.display = "none";
+            location.reload(); 
+        } else {
+            alert("Error al vaciar: " + result.message);
+        }
+    } catch (error) {
+        console.error("❌ Error vaciando pedido:", error);
+    }
+};
