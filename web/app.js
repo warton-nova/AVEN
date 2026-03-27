@@ -101,7 +101,6 @@ function handleAction(result, eventType) {
     const summaryBox = document.getElementById("summaryContent");
 
     if (action.products && summaryBox) {
-        // Obtenemos el nro_pedido desde el primer producto o usamos backup
         const nroPedidoGuardado = (action.products[0] && action.products[0].nro_pedido) 
                                   ? action.products[0].nro_pedido 
                                   : (userId ? userId.slice(-4).toUpperCase() : "TEMP");
@@ -130,18 +129,20 @@ function handleAction(result, eventType) {
                     <tbody>`;
 
         action.products.forEach(p => {
+            const subtotalNum = Number(p.subtotal) || 0;
             html += `<tr style="border-bottom: 1px solid #f9f9f9;">
                         <td style="padding: 10px 0;"><strong>${p.name}</strong></td>
                         <td style="padding: 10px 0; text-align: center;">${p.qty}</td>
-                        <td style="padding: 10px 0; text-align: right; font-family: monospace;">$${p.subtotal.toLocaleString()}</td>
+                        <td style="padding: 10px 0; text-align: right; font-family: monospace;">$${subtotalNum.toLocaleString()}</td>
                     </tr>`;
         });
 
         html += `</tbody></table>`;
 
+        const totalNum = Number(result.total) || 0;
         html += `<div style="display: flex; justify-content: space-between; align-items: center; background: #2c3e50; color: white; padding: 12px; border-radius: 6px;">
                     <span style="font-weight: bold; letter-spacing: 1px;">TOTAL ESTIMADO</span>
-                    <span style="font-size: 20px; font-weight: bold;">$${result.total ? result.total.toLocaleString() : '0'}</span>
+                    <span style="font-size: 20px; font-weight: bold;">$${totalNum.toLocaleString()}</span>
                  </div></div>`;
         
         summaryBox.innerHTML = html;
@@ -184,7 +185,7 @@ function renderProducts(products) {
 
     products.forEach(p => {
         const nombre = p.nombre || "Producto";
-        const precio = p.precio || "0";
+        const precio = Number(p.precio) || 0;
         let imgSrc = p.imagen || "/web/images/product.jpg";
         
         if (!imgSrc.startsWith('http') && !imgSrc.startsWith('/web/')) {
@@ -228,7 +229,6 @@ window.saveCustomerModal = async function() {
         return;
     }
 
-    // GENERACIÓN NRO ÚNICO
     const ahora = new Date();
     const nroUnico = `${ahora.getDate()}${ahora.getMinutes()}${Math.random().toString(36).substring(2, 4).toUpperCase()}`;
 
@@ -242,7 +242,7 @@ window.saveCustomerModal = async function() {
             body: JSON.stringify({ 
                 old_id: oldId, 
                 new_id: newId, 
-                nro_pedido: nroUnico // Sincronizado con el nuevo modelo de Python
+                nro_pedido: nroUnico
             })
         });
         
@@ -301,7 +301,7 @@ window.vaciarPedido = async function() {
     }
 };
 
-// --- 7. INICIALIZACIÓN ---
+// --- 6. INICIALIZACIÓN (Nota: Saltamos el 6 en tu original, pero mantenemos orden lógico) ---
 document.addEventListener("DOMContentLoaded", () => {
     fetch("/products").then(res => res.json()).then(data => {
         renderCategories(data.products);
