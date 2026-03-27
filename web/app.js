@@ -101,6 +101,7 @@ function handleAction(result, eventType) {
     const summaryBox = document.getElementById("summaryContent");
 
     if (action.products && summaryBox) {
+        // Usar nro_pedido del servidor o generar uno basado en el userId actual
         const nroPedidoGuardado = (action.products[0] && action.products[0].nro_pedido) 
                                   ? action.products[0].nro_pedido 
                                   : (userId ? userId.slice(-4).toUpperCase() : "TEMP");
@@ -235,6 +236,7 @@ window.saveCustomerModal = async function() {
     const oldId = userId; 
     const newId = "cel_" + phone;
 
+    // Migrar carrito al nuevo ID (celular)
     try {
         await fetch("/migrate_cart", {
             method: "POST",
@@ -254,10 +256,9 @@ window.saveCustomerModal = async function() {
 
     customerData = { nombre: name, telefono: phone, email: email, localidad: address };
     saveCustomerData();
+    
+    // Llamamos a viewCart para que handleAction actualice la vista al resumen
     window.viewCart(); 
-
-    const modalEl = document.getElementById('customerModal');
-    if (modalEl) modalEl.style.display = "none";
 };
 
 window.editCustomerData = function() {
@@ -267,6 +268,7 @@ window.editCustomerData = function() {
     document.getElementById("modalAddress").value = customerData.localidad || "";
     document.getElementById("modalSummaryView").style.display = "none";
     document.getElementById("modalFormView").style.display = "block";
+    document.getElementById("customerModal").style.display = "flex";
 };
 
 window.closeCustomerModal = function() {
@@ -301,24 +303,30 @@ window.vaciarPedido = async function() {
     }
 };
 
-// --- 6. INICIALIZACIÓN (Nota: Saltamos el 6 en tu original, pero mantenemos orden lógico) ---
+// --- 6. INICIALIZACIÓN ---
 document.addEventListener("DOMContentLoaded", () => {
+    // Carga inicial de productos
     fetch("/products").then(res => res.json()).then(data => {
-        renderCategories(data.products);
-        renderProducts(data.products);
+        if(data.products) {
+            renderCategories(data.products);
+            renderProducts(data.products);
+        }
     });
 
+    // Sincronización inicial del estado del carrito
     const checkCartStatus = async () => {
         try {
             const res = await fetch(`/cart_status/${userId}`);
             const data = await res.json();
             if (data.count > 0) {
+                // Si ya tiene items, pedimos el resumen al servidor
                 sendEvent({ user_id: userId, type: "view_cart", customer_data: customerData });
             }
         } catch (err) { console.error("❌ Error en sync inicial:", err); }
     };
 
     checkCartStatus();
+
     const input = document.getElementById("messageInput");
     if (input) {
         input.addEventListener("keypress", (e) => { if (e.key === "Enter") sendChat(); });
