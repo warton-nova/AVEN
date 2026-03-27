@@ -299,3 +299,29 @@ hr {
 
     h1 { font-size: 1.5rem; text-align: center; }
 }
+
+/* Para que las negritas de Osvi se vean bien y no ocupen mucho espacio */
+.bot-msg p {
+    margin: 0;
+    display: inline; /* Evita saltos de línea innecesarios */
+}
+
+.bot-msg strong {
+    color: #1a73e8; /* Un azul sutil para resaltar los nombres de productos */
+    font-weight: 700;
+}
+
+/* Estilo para el scroll del resumen en el modal */
+.summary-box {
+    scrollbar-width: thin;
+    scrollbar-color: #ddd transparent;
+}
+
+.summary-box::-webkit-scrollbar {
+    width: 6px;
+}
+
+.summary-box::-webkit-scrollbar-thumb {
+    background: #ddd;
+    border-radius: 10px;
+}

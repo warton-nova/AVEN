@@ -62,7 +62,14 @@ function showMessage(text, sender = 'bot') {
     if (!chat) return;
     const p = document.createElement("p");
     let cleanText = text.replace("**Tú:** ", "").replace("🤖 ", "");
-    p.innerHTML = cleanText.replace(/\n/g, '<br>');
+    
+    if (sender === 'bot' && typeof marked !== 'undefined') {
+        // MEJORA: Aplicamos Marked para soportar **negritas**
+        p.innerHTML = marked.parse(cleanText);
+    } else {
+        p.innerHTML = cleanText.replace(/\n/g, '<br>');
+    }
+    
     p.className = (sender === 'user') ? 'user-msg' : 'bot-msg';
     chat.appendChild(p);
     setTimeout(() => { chat.scrollTop = chat.scrollHeight; }, 50);
@@ -75,28 +82,52 @@ function handleAction(result, eventType) {
     const summaryBox = document.getElementById("summaryContent");
 
     if (action.products && summaryBox) {
-        let html = `<div style="font-family: sans-serif; font-size: 14px; line-height: 1.5;">`;
-        html += `<div style="background: #f0f7ff; padding: 10px; border-radius: 8px; margin-bottom: 12px; border: 1px solid #d0e3ff; position: relative;">
-                    <strong>📍 Datos de Envío:</strong>
-                    <span onclick="window.editCustomerData()" style="position: absolute; right: 10px; top: 10px; color:#007bff; cursor:pointer; font-size:11px; text-decoration:underline;">Editar</span>
-                    <div style="font-size: 12px; color: #555; margin-top: 4px;">
-                        ${customerData.nombre || 'Sin nombre'} | ${customerData.telefono || ''}<br>
-                        ${customerData.localidad || ''}
+        // MEJORA: Generar ID de pedido basado en los últimos 4 dígitos
+        const pedidoNro = userId.slice(-4).toUpperCase();
+
+        // FORMATO TABULAR PROFESIONAL
+        let html = `<div style="font-family: sans-serif; font-size: 14px;">`;
+        
+        // Encabezado de Identidad
+        html += `<div style="background: #f8f9fa; padding: 12px; border-radius: 8px; margin-bottom: 15px; border: 1px solid #eee;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                        <span style="font-weight: bold; color: #007bff;">Pedido #ORD-${pedidoNro}</span>
+                        <span onclick="window.editCustomerData()" style="color:#007bff; cursor:pointer; font-size:11px; text-decoration:underline;">Editar datos</span>
+                    </div>
+                    <div style="font-size: 12px; color: #666;">
+                        <strong>Cliente:</strong> ${customerData.nombre || 'Invitado'}<br>
+                        <strong>Entrega:</strong> ${customerData.localidad || 'A convenir'}
                     </div>
                  </div>`;
-        html += `<h4 style="margin: 0 0 10px 0; border-bottom: 1px solid #eee; padding-bottom: 5px; color: #333;">Detalle del Pedido:</h4>`;
+
+        // Tabla de Productos
+        html += `<table style="width: 100%; border-collapse: collapse; margin-bottom: 15px;">
+                    <thead>
+                        <tr style="border-bottom: 2px solid #eee; text-align: left; font-size: 12px; color: #888;">
+                            <th style="padding: 8px 0;">PRODUCTO</th>
+                            <th style="padding: 8px 0; text-align: center;">CANT.</th>
+                            <th style="padding: 8px 0; text-align: right;">SUBTOTAL</th>
+                        </tr>
+                    </thead>
+                    <tbody>`;
 
         action.products.forEach(p => {
-            html += `<div style="margin-bottom: 6px; display: flex; justify-content: space-between; align-items: baseline;">
-                        <span style="flex: 1;"><strong>${p.name}</strong> <small style="color:#777;">x${p.qty}</small></span>
-                        <span style="font-family: monospace; font-weight: bold; margin-left: 10px;">$${p.subtotal.toLocaleString()}</span>
-                    </div>`;
+            html += `<tr style="border-bottom: 1px solid #f9f9f9;">
+                        <td style="padding: 10px 0;"><strong>${p.name}</strong></td>
+                        <td style="padding: 10px 0; text-align: center;">${p.qty}</td>
+                        <td style="padding: 10px 0; text-align: right; font-family: monospace;">$${p.subtotal.toLocaleString()}</td>
+                    </tr>`;
         });
 
-        html += `<hr style="border: 0; border-top: 1px dashed #ccc; margin: 12px 0;">`;
-        html += `<div style="text-align: right; font-size: 18px; color: #2c3e50;">
-                    <strong>TOTAL: $${result.total ? result.total.toLocaleString() : '0'}</strong>
+        html += `   </tbody>
+                 </table>`;
+
+        // Total Final
+        html += `<div style="display: flex; justify-content: space-between; align-items: center; background: #2c3e50; color: white; padding: 12px; border-radius: 6px;">
+                    <span style="font-weight: bold; letter-spacing: 1px;">TOTAL ESTIMADO</span>
+                    <span style="font-size: 20px; font-weight: bold;">$${result.total ? result.total.toLocaleString() : '0'}</span>
                  </div>`;
+        
         html += `</div>`;
         summaryBox.innerHTML = html;
 
@@ -119,6 +150,10 @@ function handleAction(result, eventType) {
     if (hasItems) {
         if (btnClear) btnClear.style.display = "block";
         if (btnViewCart) btnViewCart.style.display = "block";
+    } else {
+        // MEJORA: Ocultar botones si el carrito está vacío
+        if (btnClear) btnClear.style.display = "none";
+        if (btnViewCart) btnViewCart.style.display = "none";
     }
 }
 
@@ -179,42 +214,53 @@ window.viewCart = function() {
 
 window.saveCustomerModal = async function() {
     const name = document.getElementById("modalName").value.trim();
-    const phone = document.getElementById("modalPhone").value.trim().replace(/\s+/g, ''); // Limpiamos espacios
+    const phoneInput = document.getElementById("modalPhone").value.trim();
+    const phone = phoneInput.replace(/\D/g, ''); 
     const address = document.getElementById("modalAddress").value.trim();
     const email = document.getElementById("modalEmail").value.trim();
 
     if (!name || !phone || !address) {
-        alert("Por favor, completá los datos mínimos (Nombre, Teléfono y Localidad).");
+        alert("Por favor, completá los datos mínimos (Nombre, Teleéfono y Localidad).");
         return;
     }
 
-    // --- MAGIA: Migración de Carrito ---
-    const oldId = userId; // El 'u_123...' temporal
-    const newId = "cel_" + phone; // El ID basado en celular
+    const oldId = userId; 
+    const newId = "cel_" + phone;
 
     if (oldId !== newId) {
         try {
-            // Avisamos al backend que mude los productos del ID viejo al ID del celular
+            console.log(`🚚 Iniciando mudanza de productos: ${oldId} -> ${newId}`);
             await fetch("/migrate_cart", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ old_id: oldId, new_id: newId })
             });
             
-            // Actualizamos el ID localmente
             userId = newId;
             localStorage.setItem("osvi_user_id", userId);
-            console.log("🚀 Identidad actualizada al celular:", userId);
         } catch (err) {
-            console.error("Error migrando identidad:", err);
+            console.error("❌ Error migrando identidad:", err);
+            alert("Hubo un error al sincronizar tu pedido.");
+            return;
         }
     }
 
     customerData = { nombre: name, telefono: phone, email: email, localidad: address };
     saveCustomerData();
-    window.viewCart(); // Esto refresca el modal con el nuevo ID
-};
+    
+    // Refrescar vista
+    window.viewCart(); 
 
+    // Sincronizar Osvi
+    fetch("/event", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id: userId, type: "view_cart" })
+    });
+
+    const modalEl = document.getElementById('customerModal');
+    if (modalEl) modalEl.style.display = "none";
+};
 
 window.editCustomerData = function() {
     document.getElementById("modalName").value = customerData.nombre || "";
@@ -239,7 +285,6 @@ window.addToCart = function(id, name) {
     });
 };
 
-// --- 6. FUNCIÓN PARA VACIAR CARRITO (ÚNICA) ---
 window.vaciarPedido = async function() {
     if (!confirm("¿Estás seguro de que querés borrar todo tu pedido?")) return;
 
@@ -247,51 +292,34 @@ window.vaciarPedido = async function() {
         const response = await fetch("/clear_cart", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ 
-                user_id: userId, 
-                message: "vaciado_manual"
-            })
+            body: JSON.stringify({ user_id: userId, message: "vaciado_manual" })
         });
-
         const result = await response.json();
-
         if (result.status === "success") {
             alert("Pedido vaciado.");
-            document.getElementById("btnClearCart").style.display = "none";
-            document.getElementById("btnViewCart").style.display = "none";
             location.reload(); 
-        } else {
-            alert("Error al vaciar: " + result.message);
         }
     } catch (error) {
         console.error("❌ Error vaciando pedido:", error);
     }
 };
 
-
-// --- 7. INICIALIZACIÓN (VERSIÓN PRO) ---
+// --- 7. INICIALIZACIÓN ---
 document.addEventListener("DOMContentLoaded", () => {
-    // 1. Carga estética de productos
     fetch("/products").then(res => res.json()).then(data => {
         renderCategories(data.products);
         renderProducts(data.products);
     });
 
-    // 2. Función de sincronización forzada
     const checkCartStatus = async () => {
         try {
             const res = await fetch(`/cart_status/${userId}`);
             const data = await res.json();
-            
             if (data.count > 0) {
-                console.log("🛒 Carrito detectado, activando botones...");
                 const btnClear = document.getElementById("btnClearCart");
                 const btnView = document.getElementById("btnViewCart");
-                
                 if (btnClear) btnClear.style.display = "block";
                 if (btnView) btnView.style.display = "block";
-
-                // Esto trae la data detallada al modal sin que el usuario haga nada
                 sendEvent({ user_id: userId, type: "view_cart", customer_data: customerData });
             }
         } catch (err) {
@@ -299,10 +327,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     };
 
-    // Ejecutamos el check apenas el DOM está listo
     checkCartStatus();
-    
-    // Y por las dudas, lo re-intentamos a los 500ms (por si el render fue lento)
     setTimeout(checkCartStatus, 500);
 
     const input = document.getElementById("messageInput");
