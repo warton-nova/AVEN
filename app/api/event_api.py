@@ -121,3 +121,27 @@ async def handle_event(req: EventRequest):
     except Exception as e:
         print(f"❌ Error en event_api: {e}")
         return {"status": "error", "message": str(e)}
+    
+
+@router.post("/migrate_cart")
+async def migrate_cart(req: MigrateRequest):
+    try:
+        if not req.old_id or not req.new_id or req.old_id == req.new_id:
+            return {"status": "skipped", "reason": "IDs inválidos o iguales"}
+
+        print(f"🚚 Migrando pedido de {req.old_id} a {req.new_id}...")
+
+        # Ejecutamos el UPDATE en la tabla de Supabase
+        res = supabase.table("cart_items")\
+            .update({"user_id": req.new_id})\
+            .eq("user_id", req.old_id)\
+            .execute()
+        
+        return {
+            "status": "success", 
+            "migrated_items": len(res.data),
+            "new_id": req.new_id
+        }
+    except Exception as e:
+        print(f"❌ Error en migrate_cart: {e}")
+        return {"status": "error", "message": str(e)}

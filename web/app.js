@@ -176,9 +176,10 @@ window.viewCart = function() {
     sendEvent({ user_id: userId, type: "view_cart", customer_data: customerData });
 };
 
-window.saveCustomerModal = function() {
+
+window.saveCustomerModal = async function() {
     const name = document.getElementById("modalName").value.trim();
-    const phone = document.getElementById("modalPhone").value.trim();
+    const phone = document.getElementById("modalPhone").value.trim().replace(/\s+/g, ''); // Limpiamos espacios
     const address = document.getElementById("modalAddress").value.trim();
     const email = document.getElementById("modalEmail").value.trim();
 
@@ -186,10 +187,34 @@ window.saveCustomerModal = function() {
         alert("Por favor, completá los datos mínimos (Nombre, Teléfono y Localidad).");
         return;
     }
+
+    // --- MAGIA: Migración de Carrito ---
+    const oldId = userId; // El 'u_123...' temporal
+    const newId = "cel_" + phone; // El ID basado en celular
+
+    if (oldId !== newId) {
+        try {
+            // Avisamos al backend que mude los productos del ID viejo al ID del celular
+            await fetch("/migrate_cart", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ old_id: oldId, new_id: newId })
+            });
+            
+            // Actualizamos el ID localmente
+            userId = newId;
+            localStorage.setItem("osvi_user_id", userId);
+            console.log("🚀 Identidad actualizada al celular:", userId);
+        } catch (err) {
+            console.error("Error migrando identidad:", err);
+        }
+    }
+
     customerData = { nombre: name, telefono: phone, email: email, localidad: address };
     saveCustomerData();
-    window.viewCart();
+    window.viewCart(); // Esto refresca el modal con el nuevo ID
 };
+
 
 window.editCustomerData = function() {
     document.getElementById("modalName").value = customerData.nombre || "";
