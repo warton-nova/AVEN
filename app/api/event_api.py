@@ -10,6 +10,8 @@ from database import supabase
 
 router = APIRouter()
 
+# --- MODELOS DE DATOS ---
+
 class EventRequest(BaseModel):
     user_id: str
     type: str
@@ -17,16 +19,20 @@ class EventRequest(BaseModel):
     product_id: Optional[str] = None
     product_name: Optional[str] = None
 
+class MigrateRequest(BaseModel):
+    old_id: str
+    new_id: str
+    nro_pedido: str  # <--- Nuevo campo para el ID único del pedido
+
 # --- FUNCIONES DE SOPORTE PARA SUPABASE ---
 
 async def get_cart_from_supabase(user_id: str):
-    """Trae el carrito real desde la tabla cart_items"""
+    """Trae el carrito real incluyendo el nro_pedido si existe"""
     res = supabase.table("cart_items").select("*").eq("user_id", user_id).execute()
     items = res.data
     
     lista_detallada = []
     total_acumulado = 0
-    # Creamos una lista simple de nombres para el estado de LangGraph
     nombres_simples = []
 
     for item in items:
@@ -37,35 +43,33 @@ async def get_cart_from_supabase(user_id: str):
             "name": item['product_name'],
             "qty": item['quantity'],
             "price": float(item['price']),
-            "subtotal": subtotal
+            "subtotal": subtotal,
+            "nro_pedido": item.get('nro_pedido') # <--- Lo enviamos al frontend
         })
     
     return lista_detallada, total_acumulado, nombres_simples
 
 async def add_item_to_supabase(user_id: str, product_name: str):
-    """Inserta o actualiza un producto en el carrito de Supabase"""
-    # 1. Buscamos el precio real en la tabla de productos
+    """Inserta o actualiza un producto en el carrito"""
     prod_res = supabase.table("products").select("precio").eq("nombre", product_name).single().execute()
     if not prod_res.data:
         return
     
     precio = float(prod_res.data['precio'])
-
-    # 2. Verificamos si ya existe en el carrito para este usuario
     cart_res = supabase.table("cart_items").select("*").eq("user_id", user_id).eq("product_name", product_name).execute()
     
     if cart_res.data:
-        # Update: Incrementamos cantidad
         new_qty = cart_res.data[0]['quantity'] + 1
         supabase.table("cart_items").update({"quantity": new_qty}).eq("id", cart_res.data[0]['id']).execute()
     else:
-        # Insert: Nuevo item
         supabase.table("cart_items").insert({
             "user_id": user_id,
             "product_name": product_name,
             "quantity": 1,
             "price": precio
         }).execute()
+
+# --- ENDPOINTS ---
 
 @router.post("/event")
 async def handle_event(req: EventRequest):
@@ -75,8 +79,6 @@ async def handle_event(req: EventRequest):
             config = {"configurable": {"thread_id": req.user_id}}
             
             res_text = ""
-            
-            # --- PROCESAMIENTO DE EVENTOS ---
             
             if req.type == "add_to_cart":
                 if req.product_name:
@@ -94,11 +96,9 @@ async def handle_event(req: EventRequest):
                 cat = req.category or "esta sección"
                 res_text = f"¡Excelente elección! La sección de **{cat}** tiene productos de alta calidad."
 
-            # --- SINCRONIZACIÓN FINAL ---
-            # Obtenemos la foto actual de la verdad desde Supabase
+            # Sincronización con Supabase
             productos_detalle, total_final, nombres_carrito = await get_cart_from_supabase(req.user_id)
 
-            # Actualizamos el estado de Osvi para que "sepa" lo que hay en Supabase
             sys_msg = f"(Sistema: Sincronización post-{req.type}. Carrito en DB: {nombres_carrito})"
             await app_bot.aupdate_state(config, {
                 "cart": nombres_carrito,
@@ -117,30 +117,31 @@ async def handle_event(req: EventRequest):
                     "total": total_final
                 }
             }
-
     except Exception as e:
         print(f"❌ Error en event_api: {e}")
         return {"status": "error", "message": str(e)}
-    
 
 @router.post("/migrate_cart")
 async def migrate_cart(req: MigrateRequest):
     try:
-        if not req.old_id or not req.new_id or req.old_id == req.new_id:
-            return {"status": "skipped", "reason": "IDs inválidos o iguales"}
+        if not req.old_id or not req.new_id:
+            return {"status": "skipped", "reason": "IDs inválidos"}
 
-        print(f"🚚 Migrando pedido de {req.old_id} a {req.new_id}...")
+        print(f"🚚 Migrando pedido {req.nro_pedido} de {req.old_id} a {req.new_id}...")
 
-        # Ejecutamos el UPDATE en la tabla de Supabase
+        # Actualizamos el user_id Y el nro_pedido al mismo tiempo
         res = supabase.table("cart_items")\
-            .update({"user_id": req.new_id})\
+            .update({
+                "user_id": req.new_id,
+                "nro_pedido": req.nro_pedido
+            })\
             .eq("user_id", req.old_id)\
             .execute()
         
         return {
             "status": "success", 
-            "migrated_items": len(res.data),
-            "new_id": req.new_id
+            "nro_pedido": req.nro_pedido,
+            "items_actualizados": len(res.data)
         }
     except Exception as e:
         print(f"❌ Error en migrate_cart: {e}")

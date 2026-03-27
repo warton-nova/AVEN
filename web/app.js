@@ -1,15 +1,35 @@
-// --- 1. IDENTIDAD Y MEMORIA ---
-let userId = localStorage.getItem("osvi_user_id");
-if (!userId) {
-    userId = "u_" + Math.floor(Date.now() / 1000) + "_" + Math.random().toString(36).substring(2, 7);
-    localStorage.setItem("osvi_user_id", userId);
+// --- 1. IDENTIDAD Y MEMORIA (Blindado para Incógnito) ---
+let userId;
+try {
+    userId = localStorage.getItem("osvi_user_id");
+} catch (e) {
+    userId = null;
 }
 
-let customerData = JSON.parse(localStorage.getItem("osvi_customer_data")) || {
-    nombre: "", telefono: "", localidad: "", email: ""
-};
+if (!userId) {
+    userId = "u_" + Math.floor(Date.now() / 1000) + "_" + Math.random().toString(36).substring(2, 7);
+    try {
+        localStorage.setItem("osvi_user_id", userId);
+    } catch (e) {
+        console.warn("LocalStorage bloqueado, usando ID en memoria");
+    }
+}
 
-const saveCustomerData = () => localStorage.setItem("osvi_customer_data", JSON.stringify(customerData));
+let customerData = { nombre: "", telefono: "", localidad: "", email: "" };
+try {
+    const savedData = localStorage.getItem("osvi_customer_data");
+    if (savedData) customerData = JSON.parse(savedData);
+} catch (e) {
+    console.warn("No se pudo cargar customerData");
+}
+
+const saveCustomerData = () => {
+    try {
+        localStorage.setItem("osvi_customer_data", JSON.stringify(customerData));
+    } catch (e) {
+        console.warn("No se pudo guardar customerData");
+    }
+};
 
 // --- 2. COMUNICACIÓN Y CHAT ---
 async function sendChat() {
@@ -64,7 +84,6 @@ function showMessage(text, sender = 'bot') {
     let cleanText = text.replace("**Tú:** ", "").replace("🤖 ", "");
     
     if (sender === 'bot' && typeof marked !== 'undefined') {
-        // MEJORA: Aplicamos Marked para soportar **negritas**
         p.innerHTML = marked.parse(cleanText);
     } else {
         p.innerHTML = cleanText.replace(/\n/g, '<br>');
@@ -82,16 +101,16 @@ function handleAction(result, eventType) {
     const summaryBox = document.getElementById("summaryContent");
 
     if (action.products && summaryBox) {
-        // MEJORA: Generar ID de pedido basado en los últimos 4 dígitos
-        const pedidoNro = userId.slice(-4).toUpperCase();
+        // Obtenemos el nro_pedido desde el primer producto o usamos backup
+        const nroPedidoGuardado = (action.products[0] && action.products[0].nro_pedido) 
+                                  ? action.products[0].nro_pedido 
+                                  : (userId ? userId.slice(-4).toUpperCase() : "TEMP");
 
-        // FORMATO TABULAR PROFESIONAL
         let html = `<div style="font-family: sans-serif; font-size: 14px;">`;
         
-        // Encabezado de Identidad
         html += `<div style="background: #f8f9fa; padding: 12px; border-radius: 8px; margin-bottom: 15px; border: 1px solid #eee;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                        <span style="font-weight: bold; color: #007bff;">Pedido #ORD-${pedidoNro}</span>
+                        <span style="font-weight: bold; color: #007bff;">Pedido #ORD-${nroPedidoGuardado}</span>
                         <span onclick="window.editCustomerData()" style="color:#007bff; cursor:pointer; font-size:11px; text-decoration:underline;">Editar datos</span>
                     </div>
                     <div style="font-size: 12px; color: #666;">
@@ -100,7 +119,6 @@ function handleAction(result, eventType) {
                     </div>
                  </div>`;
 
-        // Tabla de Productos
         html += `<table style="width: 100%; border-collapse: collapse; margin-bottom: 15px;">
                     <thead>
                         <tr style="border-bottom: 2px solid #eee; text-align: left; font-size: 12px; color: #888;">
@@ -119,16 +137,13 @@ function handleAction(result, eventType) {
                     </tr>`;
         });
 
-        html += `   </tbody>
-                 </table>`;
+        html += `</tbody></table>`;
 
-        // Total Final
         html += `<div style="display: flex; justify-content: space-between; align-items: center; background: #2c3e50; color: white; padding: 12px; border-radius: 6px;">
                     <span style="font-weight: bold; letter-spacing: 1px;">TOTAL ESTIMADO</span>
                     <span style="font-size: 20px; font-weight: bold;">$${result.total ? result.total.toLocaleString() : '0'}</span>
-                 </div>`;
+                 </div></div>`;
         
-        html += `</div>`;
         summaryBox.innerHTML = html;
 
         const btnFinalWA = document.getElementById("btnFinalWhatsApp");
@@ -136,25 +151,15 @@ function handleAction(result, eventType) {
     }
 
     if (eventType === "view_cart") {
-        if (!customerData.nombre || !customerData.telefono || !customerData.localidad) {
-            document.getElementById("modalSummaryView").style.display = "none";
-            document.getElementById("modalFormView").style.display = "block";
-        } else {
-            document.getElementById("modalFormView").style.display = "none";
-            document.getElementById("modalSummaryView").style.display = "block";
-        }
+        const hasData = (customerData.nombre && customerData.telefono && customerData.localidad);
+        document.getElementById("modalFormView").style.display = hasData ? "none" : "block";
+        document.getElementById("modalSummaryView").style.display = hasData ? "block" : "none";
         document.getElementById("customerModal").style.display = "flex";
     }
 
     const hasItems = (result.cart_count > 0 || (action.products && action.products.length > 0));
-    if (hasItems) {
-        if (btnClear) btnClear.style.display = "block";
-        if (btnViewCart) btnViewCart.style.display = "block";
-    } else {
-        // MEJORA: Ocultar botones si el carrito está vacío
-        if (btnClear) btnClear.style.display = "none";
-        if (btnViewCart) btnViewCart.style.display = "none";
-    }
+    if (btnClear) btnClear.style.display = hasItems ? "block" : "none";
+    if (btnViewCart) btnViewCart.style.display = hasItems ? "block" : "none";
 }
 
 // --- 4. RENDERIZADO DE CATÁLOGO ---
@@ -211,7 +216,6 @@ window.viewCart = function() {
     sendEvent({ user_id: userId, type: "view_cart", customer_data: customerData });
 };
 
-
 window.saveCustomerModal = async function() {
     const name = document.getElementById("modalName").value.trim();
     const phoneInput = document.getElementById("modalPhone").value.trim();
@@ -220,43 +224,37 @@ window.saveCustomerModal = async function() {
     const email = document.getElementById("modalEmail").value.trim();
 
     if (!name || !phone || !address) {
-        alert("Por favor, completá los datos mínimos (Nombre, Teleéfono y Localidad).");
+        alert("Por favor, completá los datos mínimos (Nombre, Teléfono y Localidad).");
         return;
     }
+
+    // GENERACIÓN NRO ÚNICO
+    const ahora = new Date();
+    const nroUnico = `${ahora.getDate()}${ahora.getMinutes()}${Math.random().toString(36).substring(2, 4).toUpperCase()}`;
 
     const oldId = userId; 
     const newId = "cel_" + phone;
 
-    if (oldId !== newId) {
-        try {
-            console.log(`🚚 Iniciando mudanza de productos: ${oldId} -> ${newId}`);
-            await fetch("/migrate_cart", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ old_id: oldId, new_id: newId })
-            });
-            
-            userId = newId;
-            localStorage.setItem("osvi_user_id", userId);
-        } catch (err) {
-            console.error("❌ Error migrando identidad:", err);
-            alert("Hubo un error al sincronizar tu pedido.");
-            return;
-        }
+    try {
+        await fetch("/migrate_cart", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ 
+                old_id: oldId, 
+                new_id: newId, 
+                nro_pedido: nroUnico // Sincronizado con el nuevo modelo de Python
+            })
+        });
+        
+        userId = newId;
+        localStorage.setItem("osvi_user_id", userId);
+    } catch (err) {
+        console.error("❌ Error migrando identidad:", err);
     }
 
     customerData = { nombre: name, telefono: phone, email: email, localidad: address };
     saveCustomerData();
-    
-    // Refrescar vista
     window.viewCart(); 
-
-    // Sincronizar Osvi
-    fetch("/event", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ user_id: userId, type: "view_cart" })
-    });
 
     const modalEl = document.getElementById('customerModal');
     if (modalEl) modalEl.style.display = "none";
@@ -287,7 +285,6 @@ window.addToCart = function(id, name) {
 
 window.vaciarPedido = async function() {
     if (!confirm("¿Estás seguro de que querés borrar todo tu pedido?")) return;
-
     try {
         const response = await fetch("/clear_cart", {
             method: "POST",
@@ -316,20 +313,12 @@ document.addEventListener("DOMContentLoaded", () => {
             const res = await fetch(`/cart_status/${userId}`);
             const data = await res.json();
             if (data.count > 0) {
-                const btnClear = document.getElementById("btnClearCart");
-                const btnView = document.getElementById("btnViewCart");
-                if (btnClear) btnClear.style.display = "block";
-                if (btnView) btnView.style.display = "block";
                 sendEvent({ user_id: userId, type: "view_cart", customer_data: customerData });
             }
-        } catch (err) {
-            console.error("❌ Error en sync inicial:", err);
-        }
+        } catch (err) { console.error("❌ Error en sync inicial:", err); }
     };
 
     checkCartStatus();
-    setTimeout(checkCartStatus, 500);
-
     const input = document.getElementById("messageInput");
     if (input) {
         input.addEventListener("keypress", (e) => { if (e.key === "Enter") sendChat(); });
