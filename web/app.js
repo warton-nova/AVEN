@@ -94,75 +94,92 @@ function showMessage(text, sender = 'bot') {
     setTimeout(() => { chat.scrollTop = chat.scrollHeight; }, 50);
 }
 
+
 function handleAction(result, eventType) {
     const action = result.action || {};
     const btnClear = document.getElementById("btnClearCart");
     const btnViewCart = document.getElementById("btnViewCart");
     const summaryBox = document.getElementById("summaryContent");
 
+    // Si hay productos y tenemos dónde mostrarlos (el summaryContent del Modal)
     if (action.products && summaryBox) {
         // Usar nro_pedido del servidor o generar uno basado en el userId actual
         const nroPedidoGuardado = (action.products[0] && action.products[0].nro_pedido) 
                                   ? action.products[0].nro_pedido 
                                   : (userId ? userId.slice(-4).toUpperCase() : "TEMP");
 
-        let html = `<div style="font-family: sans-serif; font-size: 14px;">`;
+        let html = `<div style="font-family: sans-serif; font-size: 14px; color: #333;">`;
         
-        html += `<div style="background: #f8f9fa; padding: 12px; border-radius: 8px; margin-bottom: 15px; border: 1px solid #eee;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                        <span style="font-weight: bold; color: #007bff;">Pedido #ORD-${nroPedidoGuardado}</span>
-                        <span onclick="window.editCustomerData()" style="color:#007bff; cursor:pointer; font-size:11px; text-decoration:underline;">Editar datos</span>
-                    </div>
-                    <div style="font-size: 12px; color: #666;">
-                        <strong>Cliente:</strong> ${customerData.nombre || 'Invitado'}<br>
-                        <strong>Entrega:</strong> ${customerData.localidad || 'A convenir'}
-                    </div>
-                 </div>`;
+        // --- ENCABEZADO: Datos del Cliente ---
+        html += `
+            <div style="background: #f8f9fa; padding: 12px; border-radius: 8px; margin-bottom: 15px; border: 1px solid #eee;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                    <span style="font-weight: bold; color: #007bff;">Pedido #ORD-${nroPedidoGuardado}</span>
+                    <span onclick="window.editCustomerData()" style="color:#007bff; cursor:pointer; font-size:11px; text-decoration:underline;">Editar datos</span>
+                </div>
+                <div style="font-size: 12px; color: #666; line-height: 1.4;">
+                    <strong>Cliente:</strong> ${customerData.nombre || 'Invitado'}<br>
+                    <strong>Entrega:</strong> ${customerData.localidad || 'A convenir'}<br>
+                    <strong>WhatsApp:</strong> ${customerData.telefono || '-'}
+                </div>
+            </div>`;
 
-        html += `<table style="width: 100%; border-collapse: collapse; margin-bottom: 15px;">
-                    <thead>
-                        <tr style="border-bottom: 2px solid #eee; text-align: left; font-size: 12px; color: #888;">
-                            <th style="padding: 8px 0;">PRODUCTO</th>
-                            <th style="padding: 8px 0; text-align: center;">CANT.</th>
-                            <th style="padding: 8px 0; text-align: right;">SUBTOTAL</th>
-                        </tr>
-                    </thead>
-                    <tbody>`;
+        // --- TABLA DE PRODUCTOS ---
+        html += `
+            <table style="width: 100%; border-collapse: collapse; margin-bottom: 15px;">
+                <thead>
+                    <tr style="border-bottom: 2px solid #eee; text-align: left; font-size: 11px; color: #888;">
+                        <th style="padding: 8px 0;">PRODUCTO</th>
+                        <th style="padding: 8px 0; text-align: center;">CANT.</th>
+                        <th style="padding: 8px 0; text-align: right;">SUBTOTAL</th>
+                    </tr>
+                </thead>
+                <tbody>`;
+
+        let totalAcumulado = 0;
 
         action.products.forEach(p => {
             const subtotalNum = Number(p.subtotal) || 0;
-            html += `<tr style="border-bottom: 1px solid #f9f9f9;">
-                        <td style="padding: 10px 0;"><strong>${p.name}</strong></td>
-                        <td style="padding: 10px 0; text-align: center;">${p.qty}</td>
-                        <td style="padding: 10px 0; text-align: right; font-family: monospace;">$${subtotalNum.toLocaleString()}</td>
-                    </tr>`;
+            totalAcumulado += subtotalNum;
+
+            html += `
+                <tr style="border-bottom: 1px solid #f9f9f9;">
+                    <td style="padding: 10px 0; font-size: 13px;"><strong>${p.name}</strong></td>
+                    <td style="padding: 10px 0; text-align: center; font-size: 13px;">${p.qty}</td>
+                    <td style="padding: 10px 0; text-align: right; font-family: monospace; font-size: 13px;">$${subtotalNum.toLocaleString()}</td>
+                </tr>`;
         });
 
         html += `</tbody></table>`;
 
-        const totalNum = Number(result.total) || 0;
-        html += `<div style="display: flex; justify-content: space-between; align-items: center; background: #2c3e50; color: white; padding: 12px; border-radius: 6px;">
-                    <span style="font-weight: bold; letter-spacing: 1px;">TOTAL ESTIMADO</span>
-                    <span style="font-size: 20px; font-weight: bold;">$${totalNum.toLocaleString()}</span>
-                 </div></div>`;
-        
+        // --- PIE DE TABLA: Total Final ---
+        html += `
+            <div style="text-align: right; padding-top: 10px; border-top: 2px solid #333; margin-top: 10px;">
+                <span style="font-size: 12px; color: #666; font-weight: normal;">TOTAL ESTIMADO:</span><br>
+                <span style="font-size: 24px; font-weight: bold; color: #2c3e50;">$${totalAcumulado.toLocaleString()}</span>
+            </div>
+        </div>`;
+
+        // Inyectamos todo el HTML generado en el modal
         summaryBox.innerHTML = html;
 
-        const btnFinalWA = document.getElementById("btnFinalWhatsApp");
-        if (btnFinalWA && action.url) btnFinalWA.href = action.url;
+        // Actualizamos visibilidad de botones en la interfaz principal (Chat)
+        if (btnClear) btnClear.style.display = action.products.length > 0 ? "inline-block" : "none";
+        if (btnViewCart) btnViewCart.style.display = action.products.length > 0 ? "inline-block" : "none";
     }
-
-    if (eventType === "view_cart") {
-        const hasData = (customerData.nombre && customerData.telefono && customerData.localidad);
-        document.getElementById("modalFormView").style.display = hasData ? "none" : "block";
-        document.getElementById("modalSummaryView").style.display = hasData ? "block" : "none";
-        document.getElementById("customerModal").style.display = "flex";
-    }
-
-    const hasItems = (result.cart_count > 0 || (action.products && action.products.length > 0));
-    if (btnClear) btnClear.style.display = hasItems ? "block" : "none";
-    if (btnViewCart) btnViewCart.style.display = hasItems ? "block" : "none";
 }
+
+// Función auxiliar para volver al formulario si el usuario quiere editar
+window.editCustomerData = function() {
+    const formView = document.getElementById('modalFormView');
+    const summaryView = document.getElementById('modalSummaryView');
+    if (formView && summaryView) {
+        summaryView.style.display = 'none';
+        formView.style.display = 'block';
+    }
+};
+
+
 
 // --- 4. RENDERIZADO DE CATÁLOGO ---
 function renderCategories(products) {
@@ -231,12 +248,13 @@ window.saveCustomerModal = async function() {
     }
 
     const ahora = new Date();
+    // Generamos un número de pedido temporal (aunque el servidor generará el oficial)
     const nroUnico = `${ahora.getDate()}${ahora.getMinutes()}${Math.random().toString(36).substring(2, 4).toUpperCase()}`;
 
     const oldId = userId; 
     const newId = "cel_" + phone;
 
-    // Migrar carrito al nuevo ID (celular)
+    // 1. MIGRACIÓN DE IDENTIDAD (Tu lógica actual)
     try {
         await fetch("/migrate_cart", {
             method: "POST",
@@ -254,12 +272,19 @@ window.saveCustomerModal = async function() {
         console.error("❌ Error migrando identidad:", err);
     }
 
+    // 2. GUARDAR DATOS LOCALMENTE
     customerData = { nombre: name, telefono: phone, email: email, localidad: address };
     saveCustomerData();
     
-    // Llamamos a viewCart para que handleAction actualice la vista al resumen
+    // 3. CAMBIO DE VISTA EN EL MODAL (Paso de A a B)
+    // Ocultamos el formulario y mostramos el resumen con el botón "Confirmar"
+    document.getElementById('modalFormView').style.display = 'none';
+    document.getElementById('modalSummaryView').style.display = 'block';
+
+    // 4. ACTUALIZAR RESUMEN: Llamamos a viewCart para que inyecte la tabla en 'summaryContent'
     window.viewCart(); 
 };
+
 
 window.editCustomerData = function() {
     document.getElementById("modalName").value = customerData.nombre || "";
@@ -302,6 +327,78 @@ window.vaciarPedido = async function() {
         console.error("❌ Error vaciando pedido:", error);
     }
 };
+
+
+window.finalizarPedidoApp = async function() {
+    const btn = document.getElementById("btnFinalizarPedido");
+    if (!btn) return;
+
+    // 1. UI: Bloqueamos el botón para evitar que el usuario haga mil clics
+    const textoOriginal = btn.innerHTML;
+    btn.innerHTML = "⏳ Registrando Pedido...";
+    btn.disabled = true;
+    btn.style.opacity = "0.7";
+
+    try {
+        // 2. LLAMADA AL SERVIDOR: Hablamos con tu nuevo orders_api.py
+        // Le pasamos el userId (que ya es "cel_...") y los datos del cliente
+        const response = await fetch("/confirm_order", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ 
+                user_id: userId, 
+                customer_data: customerData 
+            })
+        });
+
+        const result = await response.json();
+
+        if (result.status === "success") {
+            // 3. ÉXITO: Cerramos el modal
+            document.getElementById('customerModal').style.display = 'none';
+
+            // 4. OSVI: Mostramos un mensaje de confirmación amigable en el chat
+            if (window.showMessage) {
+                const ticketHTML = `
+                    <div style="background: #fff; border: 2px solid #28a745; border-radius: 10px; padding: 15px; margin: 10px 0; font-family: sans-serif; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+                        <h4 style="margin: 0 0 5px 0; color: #28a745;">✅ Pedido Confirmado</h4>
+                        <p style="font-size: 13px; margin: 0; color: #555;">
+                            Orden: <strong>#ORD-${result.nro_pedido}</strong><br>
+                            Total: <strong>$${result.total.toLocaleString()}</strong>
+                        </p>
+                    </div>
+                `;
+                window.showMessage(ticketHTML, 'bot');
+                window.showMessage("¡Listo! El pedido ya está en nuestro sistema. Se abrirá WhatsApp para que nos envíes el detalle final. 🦷✨", 'bot');
+            }
+
+            // 5. WHATSAPP: Abrimos el link que generó el servidor
+            if (result.whatsapp_url) {
+                // Pequeño delay de 1.5s para que el usuario llegue a ver el mensaje de Osvi
+                setTimeout(() => {
+                    window.open(result.whatsapp_url, '_blank');
+                }, 1500);
+            }
+
+            // 6. LIMPIEZA: Ocultamos botones de carrito porque la compra ya terminó
+            if(document.getElementById("btnViewCart")) document.getElementById("btnViewCart").style.display = "none";
+            if(document.getElementById("btnClearCart")) document.getElementById("btnClearCart").style.display = "none";
+
+        } else {
+            throw new Error(result.message || "Error en el servidor");
+        }
+
+    } catch (error) {
+        console.error("❌ Error al finalizar pedido:", error);
+        alert("Hubo un problema al procesar tu pedido. Por favor, intenta nuevamente.");
+        
+        // Restauramos el botón si algo falló para que el usuario pueda reintentar
+        btn.innerHTML = textoOriginal;
+        btn.disabled = false;
+        btn.style.opacity = "1";
+    }
+};
+
 
 // --- 6. INICIALIZACIÓN ---
 document.addEventListener("DOMContentLoaded", () => {

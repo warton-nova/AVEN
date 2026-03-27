@@ -72,16 +72,22 @@
                 </button>
             </div>
 
-            <!-- VISTA B: RESUMEN DEL PEDIDO (La tabla profesional se inyecta aquí) -->
+            <!-- VISTA B: RESUMEN DEL PEDIDO -->
             <div id="modalSummaryView" style="display:none;">
                 <h3 style="margin-top: 0;">📋 Resumen del Pedido</h3>
+                
                 <div id="summaryContent" style="margin-bottom: 20px;">
-                    <!-- Aquí la función handleAction inyectará la tabla -->
+                    <!-- Aquí se inyecta la tabla desde app.js -->
                 </div>
                 
-                <a id="btnFinalWhatsApp" href="#" target="_blank" class="btn-action btn-green" style="display: block; text-align: center; text-decoration: none; background: #25d366; color: white; padding: 15px; border-radius: 8px; font-weight: bold; font-size: 16px;">
-                    ✅ Finalizar por WhatsApp
-                </a>
+                <!-- CAMBIO AQUÍ: De <a> a <button> -->
+                <button id="btnFinalizarPedido" onclick="window.finalizarPedidoApp()" class="btn-action btn-green" style="display: block; width: 100%; border: none; background: #28a745; color: white; padding: 15px; border-radius: 8px; font-weight: bold; font-size: 16px; cursor: pointer;">
+                    🚀 Confirmar y Enviar Pedido
+                </button>
+
+                <p style="font-size: 11px; color: #888; text-align: center; margin-top: 10px;">
+                    Al confirmar, se registrará tu pedido y se abrirá WhatsApp para avisarnos.
+                </p>
             </div>
         </div>
     </div>

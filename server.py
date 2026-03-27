@@ -37,12 +37,14 @@ from app.api.system_api import router as system_router
 from app.api.chat_api import router as chat_router
 from app.api.event_api import router as event_router
 from app.api.products_api import router as products_router
+from app.api.orders_api import router as orders_router
 
 # Registramos las rutas en la aplicación
 app.include_router(system_router, tags=["Sistema"])
 app.include_router(chat_router, tags=["Chat"])
 app.include_router(event_router, tags=["Eventos"])
 app.include_router(products_router, tags=["Catálogo"])
+app.include_router(orders_router, tags=["Pedidos"])
 
 # --- 5. SERVIR FRONTEND (Archivos Estáticos y Ruta Raíz) ---
 
