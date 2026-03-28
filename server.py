@@ -17,6 +17,7 @@ app = FastAPI(
     version="2.0",
     description="Motor de IA con memoria persistente en SQLite y Catálogo en Supabase"
 )
+app.mount("/web", StaticFiles(directory="web"), name="web")
 
 # Verificación visual de la conexión al arrancar
 if supabase:
