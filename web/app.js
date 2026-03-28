@@ -76,16 +76,31 @@ async function sendEvent(payload) {
     }
 }
 
+
 // --- 3. UI, MODAL Y CARRITO ---
+
 function showMessage(text, sender = 'bot') {
     const chat = document.getElementById("chatBox");
     if (!chat) return;
+    
     const p = document.createElement("p");
     let cleanText = text.replace("**Tú:** ", "").replace("🤖 ", "");
     
-    if (sender === 'bot' && typeof marked !== 'undefined') {
-        p.innerHTML = marked.parse(cleanText);
+    // DETECTAMOS SI ES HTML (Si empieza con <div o <table)
+    const isHTML = cleanText.trim().startsWith("<div") || cleanText.trim().startsWith("<table");
+
+    if (sender === 'bot') {
+        if (isHTML) {
+            // Si es HTML puro (nuestro ticket), lo metemos directo
+            p.innerHTML = cleanText;
+        } else if (typeof marked !== 'undefined') {
+            // Si es texto normal, usamos Marked para negritas, listas, etc.
+            p.innerHTML = marked.parse(cleanText);
+        } else {
+            p.innerHTML = cleanText.replace(/\n/g, '<br>');
+        }
     } else {
+        // Mensajes del usuario
         p.innerHTML = cleanText.replace(/\n/g, '<br>');
     }
     
@@ -159,7 +174,7 @@ function handleAction(result, eventType) {
         // --- PIE DE TABLA: Total Final ---
         html += `
             <div style="text-align: right; padding-top: 10px; border-top: 2px solid #333; margin-top: 10px;">
-                <span style="font-size: 12px; color: #666; font-weight: normal;">TOTAL ESTIMADO:</span><br>
+                <span style="font-size: 12px; color: #666; font-weight: normal;">TOTAL PEDIDO:</span><br>
                 <span style="font-size: 24px; font-weight: bold; color: #2c3e50;">$${totalAcumulado.toLocaleString()}</span>
             </div>
         </div>`;
@@ -411,7 +426,7 @@ window.finalizarPedidoApp = async function() {
                 `;
                 window.showMessage(ticketHTML, 'bot');
                 // MENSAJE CORREGIDO:
-                window.showMessage("¡Excelente elección! Tu pedido ya ingresó a nuestro sistema. Un asesor de OLB Dental lo procesará y nos pondremos en contacto contigo si fuera necesario. 🦷✨", 'bot');
+                window.showMessage("¡Excelente! Tu pedido ya ingresó a nuestro sistema. El **Total Pedido** final es el indicado en el ticket de arriba. Un asesor de OLB Dental lo procesará a la brevedad. 🦷✨", 'bot');
             }
 
             // 5. LIMPIEZA: Ocultamos botones de carrito
