@@ -393,6 +393,7 @@ window.finalizarPedidoApp = async function() {
 
     // 1. Bloqueo de UI
     const textoOriginal = btn.innerHTML;
+    console.log("DEBUG 1. antes de registrando pedido...");
     btn.innerHTML = "⏳ Registrando Pedido...";
     btn.disabled = true;
     btn.style.opacity = "0.7";
@@ -407,6 +408,7 @@ window.finalizarPedidoApp = async function() {
                 customer_data: customerData 
             })
         });
+        console.log("DEBUG 2. despues del try...");
 
         // Verificamos si la respuesta es válida antes de convertir a JSON
         if (!response.ok) {
