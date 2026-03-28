@@ -391,15 +391,20 @@ window.finalizarPedidoApp = async function() {
     const btn = document.getElementById("btnFinalizarPedido");
     if (!btn) return;
 
-    // 1. Bloqueo de UI
+    console.log("🚀 [DEBUG 1] Iniciando proceso de finalización...");
+
+    // 1. Bloqueo de UI para evitar doble clic
     const textoOriginal = btn.innerHTML;
-    console.log("DEBUG 1. antes de registrando pedido...");
+    const colorOriginal = btn.style.backgroundColor;
+    
     btn.innerHTML = "⏳ Registrando Pedido...";
     btn.disabled = true;
     btn.style.opacity = "0.7";
 
+    // Nota: Asegúrate que userId y customerData existan en tu scope global de app.js
     try {
-        // 2. Llamada al servidor
+        console.log("📡 [DEBUG 2] Enviando datos al servidor...");
+        
         const response = await fetch("/confirm_order", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -408,74 +413,102 @@ window.finalizarPedidoApp = async function() {
                 customer_data: customerData 
             })
         });
-        console.log("DEBUG 2. despues del try...");
 
-        // Verificamos si la respuesta es válida antes de convertir a JSON
-        if (!response.ok) {
-            throw new Error(`Error del servidor: ${response.status}`);
-        }
+        if (!response.ok) throw new Error(`Error: ${response.status}`);
 
         const result = await response.json();
+        console.log("📥 [DEBUG 3] Respuesta recibida:", result);
 
         if (result.status === "success") {
-            // 3. Cerrar modal y abrir WhatsApp de notificación
-            document.getElementById('customerModal').style.display = 'none';
-            
-            // 4. Mostrar Ticket en el Chat
+            console.log("✅ [DEBUG 4] Éxito. Transformando Modal Summary...");
+
+            // --- A. MOSTRAR TICKET EN EL CHAT (Se hace de fondo) ---
             if (window.showMessage) {
                 let tablaResumenRaw = document.getElementById("summaryContent").innerHTML;
-                
-                // Limpieza de botones de edición para que el ticket sea estético
                 const tempDiv = document.createElement('div');
                 tempDiv.innerHTML = tablaResumenRaw;
                 tempDiv.querySelectorAll('button, .btn-editar, a, i, span[style*="cursor:pointer"]').forEach(el => el.remove());
-                const tablaLimpia = tempDiv.innerHTML;
-
+                
                 const ticketHTML = `
                     <div style="background: #fff; border: 2px solid #28a745; border-radius: 10px; padding: 15px; margin: 10px 0; font-family: sans-serif; box-shadow: 0 4px 6px rgba(0,0,0,0.1); color: #333;">
                         <h4 style="margin: 0 0 10px 0; color: #28a745; border-bottom: 1px solid #eee; padding-bottom: 5px;">✅ Pedido Confirmado</h4>
                         <div style="margin-bottom: 15px; font-size: 12px; overflow-x: auto;">
-                            ${tablaLimpia}
+                            ${tempDiv.innerHTML}
                         </div>
                         <div style="background: #f9f9f9; padding: 10px; border-radius: 6px; border: 1px solid #eee;">
                             <p style="font-size: 13px; margin: 0; color: #555;">
                                 Orden: <strong>#ORD-${result.nro_pedido}</strong><br>
-                                <span style="font-size: 15px; color: #000;">TOTAL PEDIDO: <strong>$${result.total.toLocaleString()}</strong></span>
+                                <span style="font-size: 14px; color: #000;">TOTAL: <strong>$${result.total.toLocaleString()}</strong></span>
                             </p>
                         </div>
                     </div>
                 `;
-
                 window.showMessage(ticketHTML, 'bot');
-                window.showMessage("¡Excelente! Tu pedido ya ingresó a nuestro sistema. Arriba tienes el detalle final. Un asesor lo procesará a la brevedad. 🦷✨", 'bot');
+                window.showMessage("¡Pedido registrado! Tienes el detalle arriba. Osvi queda a tu disposición. 🦷✨", 'bot');
             }
 
-            // 5. Limpiar botones de la interfaz
-            if(document.getElementById("btnViewCart")) document.getElementById("btnViewCart").style.display = "none";
-            if(document.getElementById("btnClearCart")) document.getElementById("btnClearCart").style.display = "none";
-            // AGREGAR: Limpieza final de seguridad
-            btn.innerHTML = "✅ Pedido Enviado"; // Para que no quede en "Registrando"
-            // Vaciar el carrito localmente para que la interfaz se actualice a cero
-            if (window.cart) window.cart = [];
-            if (window.renderCart) window.renderCart([]);
+            // --- B. CAMBIAR CONTENIDO DEL MODAL (Confirmación Manual) ---
+            
+            // Ocultamos la tabla de resumen para poner el mensaje de éxito
+            const summaryContent = document.getElementById("summaryContent");
+            if (summaryContent) {
+                summaryContent.innerHTML = `
+                    <div style="text-align: center; padding: 20px; color: #155724;">
+                        <div style="font-size: 50px; margin-bottom: 10px;">📦</div>
+                        <h2 style="margin: 0; color: #28a745;">¡Pedido Recibido!</h2>
+                        <p style="margin: 10px 0;">Tu orden <strong>#ORD-${result.nro_pedido}</strong> ya está en camino a nuestro sistema.</p>
+                        <p style="font-size: 12px; color: #777;">Puedes cerrar esta ventana para seguir en el chat.</p>
+                    </div>
+                `;
+            }
+
+            // Transformamos el botón en un botón de CIERRE
+            btn.innerHTML = "Entendido, volver al chat";
+            btn.disabled = false;
+            btn.style.opacity = "1";
+            btn.style.backgroundColor = "#28a745";
+
+            // Nueva lógica para el botón de cierre manual
+            btn.onclick = function() {
+                console.log("🚪 [DEBUG 5] Usuario cerró el modal manualmente.");
+                
+                // 1. Cerrar Modal
+                document.getElementById('customerModal').style.display = 'none';
+
+                // 2. RESET PARA EL SEGUNDO PEDIDO
+                // Volvemos a la Vista A (Formulario) por si quiere comprar de nuevo después
+                document.getElementById('modalFormView').style.display = 'block';
+                document.getElementById('modalSummaryView').style.display = 'none';
+                
+                // Mostrar botones de la interfaz principal
+                if(document.getElementById("btnViewCart")) document.getElementById("btnViewCart").style.display = "block";
+                if(document.getElementById("btnClearCart")) document.getElementById("btnClearCart").style.display = "block";
+                
+                // Restaurar botón a su estado original
+                btn.innerHTML = textoOriginal;
+                btn.style.backgroundColor = colorOriginal;
+                btn.onclick = window.finalizarPedidoApp; // Re-asociar función de compra
+
+                // Vaciar Carrito
+                if (window.cart) window.cart = [];
+                if (window.renderCart) window.renderCart([]);
+                
+                console.log("✨ [DEBUG 6] Carrito y Modal reseteados. Osvi está listo para otra orden.");
+            };
 
         } else {
-            throw new Error(result.message || "Error al procesar el pedido");
+            throw new Error(result.message || "Error al procesar");
         }
 
     } catch (error) {
-        console.error("❌ Error:", error);
-        // IMPORTANTE: Devolvemos el botón a su estado original para que el usuario pueda reintentar
+        console.error("❌ [ERROR]:", error);
         btn.innerHTML = textoOriginal;
         btn.disabled = false;
         btn.style.opacity = "1";
-
-        // Mostramos el error en el chat en lugar de un alert molesto
-        if (window.showMessage) {
-            window.showMessage("⚠️ No pudimos procesar el pedido: " + error.message, 'bot');
-        }
+        if (window.showMessage) window.showMessage("⚠️ Error: " + error.message, 'bot');
     }
 };
+
 
 
 // --- 6. INICIALIZACIÓN ---
