@@ -138,17 +138,21 @@ function handleAction(result, eventType) {
 
         let totalAcumulado = 0;
 
-        action.products.forEach(p => {
-            const subtotalNum = Number(p.subtotal) || 0;
-            totalAcumulado += subtotalNum;
+                action.products.forEach(p => {
+                    // 1. Calculamos el subtotal multiplicando Precio x Cantidad
+                    // Usamos los nombres reales de tu tabla: p.price y p.quantity
+                    const subtotalNum = (Number(p.price) || 0) * (Number(p.quantity) || 0);
+                    
+                    // 2. Sumamos este resultado al total general del carrito
+                    totalAcumulado += subtotalNum;
 
-            html += `
-                <tr style="border-bottom: 1px solid #f9f9f9;">
-                    <td style="padding: 10px 0; font-size: 13px;"><strong>${p.name}</strong></td>
-                    <td style="padding: 10px 0; text-align: center; font-size: 13px;">${p.qty}</td>
-                    <td style="padding: 10px 0; text-align: right; font-family: monospace; font-size: 13px;">$${subtotalNum.toLocaleString()}</td>
-                </tr>`;
-        });
+                    html += `
+                        <tr style="border-bottom: 1px solid #f9f9f9;">
+                            <td style="padding: 10px 0; font-size: 13px;"><strong>${p.product_name}</strong></td>
+                            <td style="padding: 10px 0; text-align: center; font-size: 13px;">${p.quantity}</td>
+                            <td style="padding: 10px 0; text-align: right; font-family: monospace; font-size: 13px;">$${subtotalNum.toLocaleString()}</td>
+                        </tr>`;
+                });
 
         html += `</tbody></table>`;
 
@@ -371,15 +375,14 @@ window.finalizarPedidoApp = async function() {
     const btn = document.getElementById("btnFinalizarPedido");
     if (!btn) return;
 
-    // 1. UI: Bloqueamos el botón para evitar que el usuario haga mil clics
+    // 1. UI: Bloqueamos el botón
     const textoOriginal = btn.innerHTML;
     btn.innerHTML = "⏳ Registrando Pedido...";
     btn.disabled = true;
     btn.style.opacity = "0.7";
 
     try {
-        // 2. LLAMADA AL SERVIDOR: Hablamos con tu nuevo orders_api.py
-        // Le pasamos el userId (que ya es "cel_...") y los datos del cliente
+        // 2. LLAMADA AL SERVIDOR
         const response = await fetch("/confirm_order", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -395,7 +398,7 @@ window.finalizarPedidoApp = async function() {
             // 3. ÉXITO: Cerramos el modal
             document.getElementById('customerModal').style.display = 'none';
 
-            // 4. OSVI: Mostramos un mensaje de confirmación amigable en el chat
+            // 4. OSVI: Mensaje 100% automático (SIN mención a WhatsApp)
             if (window.showMessage) {
                 const ticketHTML = `
                     <div style="background: #fff; border: 2px solid #28a745; border-radius: 10px; padding: 15px; margin: 10px 0; font-family: sans-serif; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
@@ -407,20 +410,16 @@ window.finalizarPedidoApp = async function() {
                     </div>
                 `;
                 window.showMessage(ticketHTML, 'bot');
-                window.showMessage("¡Listo! El pedido ya está en nuestro sistema. Se abrirá WhatsApp para que nos envíes el detalle final. 🦷✨", 'bot');
+                // MENSAJE CORREGIDO:
+                window.showMessage("¡Excelente elección! Tu pedido ya ingresó a nuestro sistema. Un asesor de OLB Dental lo procesará y nos pondremos en contacto contigo si fuera necesario. 🦷✨", 'bot');
             }
 
-            // 5. WHATSAPP: Abrimos el link que generó el servidor
-            if (result.whatsapp_url) {
-                // Pequeño delay de 1.5s para que el usuario llegue a ver el mensaje de Osvi
-                setTimeout(() => {
-                    window.open(result.whatsapp_url, '_blank');
-                }, 1500);
-            }
-
-            // 6. LIMPIEZA: Ocultamos botones de carrito porque la compra ya terminó
+            // 5. LIMPIEZA: Ocultamos botones de carrito
             if(document.getElementById("btnViewCart")) document.getElementById("btnViewCart").style.display = "none";
             if(document.getElementById("btnClearCart")) document.getElementById("btnClearCart").style.display = "none";
+
+            // NOTA: Hemos eliminado el bloque de window.open(result.whatsapp_url)
+            // para que no se abra ninguna pestaña extra.
 
         } else {
             throw new Error(result.message || "Error en el servidor");
@@ -429,8 +428,6 @@ window.finalizarPedidoApp = async function() {
     } catch (error) {
         console.error("❌ Error al finalizar pedido:", error);
         alert("Hubo un problema al procesar tu pedido. Por favor, intenta nuevamente.");
-        
-        // Restauramos el botón si algo falló para que el usuario pueda reintentar
         btn.innerHTML = textoOriginal;
         btn.disabled = false;
         btn.style.opacity = "1";
