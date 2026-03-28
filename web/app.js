@@ -414,10 +414,6 @@ window.finalizarPedidoApp = async function() {
             // 3. Cerrar modal y abrir WhatsApp de notificación
             document.getElementById('customerModal').style.display = 'none';
             
-            if (result.whatsapp_url) {
-                window.open(result.whatsapp_url, '_blank');
-            }
-
             // 4. Mostrar Ticket en el Chat
             if (window.showMessage) {
                 let tablaResumenRaw = document.getElementById("summaryContent").innerHTML;

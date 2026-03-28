@@ -1,7 +1,7 @@
 import os
 import requests
 import smtplib
-from fastapi import APIRouter, Body, HTTPException
+from fastapi import APIRouter, Body, HTTPException, BackgroundTasks
 import datetime
 import urllib.parse
 from database import supabase
@@ -11,21 +11,32 @@ router = APIRouter()
 
 
 def enviar_notificaciones_invisibles(wa_text, nro_pedido, cliente_nombre):
-    # 1. Telegram
+    # Envía alertas a la tienda vía Telegram y Gmail de forma asíncrona.
+
+    # --- 1. TELEGRAM ---
     tg_token = os.getenv("TELEGRAM_TOKEN")
     tg_chat_id = os.getenv("TELEGRAM_CHAT_ID")
+
     if tg_token and tg_chat_id:
         try:
+            # Limpiamos un poco el texto para evitar errores de parseo en Telegram
+            tg_text = wa_text.replace("_", " ").replace("*", "**")
             url = f"https://api.telegram.org/bot{tg_token}/sendMessage"
-            payload = {"chat_id": tg_chat_id, "text": wa_text, "parse_mode": "Markdown"}
-            requests.post(url, json=payload, timeout=8)
+            payload = {
+                "chat_id": tg_chat_id, 
+                "text": tg_text, 
+                "parse_mode": "Markdown"
+            }
+            requests.post(url, json=payload, timeout=10)
+            print(f"🚀 Notificación Telegram enviada: Pedido #{nro_pedido}")
         except Exception as e:
             print(f"⚠️ Error Telegram: {e}")
 
-    # 2. Email
+    # --- 2. EMAIL (GMAIL SMTP) ---
     em_user = os.getenv("EMAIL_USER")
-    em_pass = os.getenv("EMAIL_PASS")
+    em_pass = os.getenv("EMAIL_PASS")       # Recordá: Usar 'Contraseña de Aplicación' de Google
     em_admin = os.getenv("EMAIL_ADMIN")
+
     if em_user and em_pass and em_admin:
         try:
             asunto = f"📦 NUEVO PEDIDO #{nro_pedido} - {cliente_nombre}"
@@ -33,15 +44,18 @@ def enviar_notificaciones_invisibles(wa_text, nro_pedido, cliente_nombre):
             msg['Subject'] = asunto
             msg['From'] = em_user
             msg['To'] = em_admin
+
+            # Conexión segura con Gmail
             with smtplib.SMTP_SSL('smtp.gmail.com', 465) as server:
                 server.login(em_user, em_pass)
                 server.send_message(msg)
+            print(f"📧 Email enviado a administración: Pedido #{nro_pedido}")
         except Exception as e:
             print(f"⚠️ Error Email: {e}")
 
 
 @router.post("/confirm_order")
-async def confirm_order(payload: dict = Body(...)):
+async def confirm_order(background_tasks: BackgroundTasks, payload: dict = Body(...)):
     user_id = payload.get("user_id")
     customer = payload.get("customer_data")
     
@@ -56,19 +70,20 @@ async def confirm_order(payload: dict = Body(...)):
         if not items_actuales:
             return {"status": "error", "message": "El carrito está vacío"}
 
-        # 2. Procesar Totales y Mensaje de WhatsApp
+        # 2. Procesar Totales y Cuerpo del Mensaje
         items_for_history = []
         total_pedido = 0
+        cliente_nombre = customer.get('nombre', 'N/A')
         
+        # Armamos el texto que servirá para Telegram y Email
         wa_text = f"🦷 *NUEVO PEDIDO: OLB DENTAL*\n"
         wa_text += f"━━━━━━━━━━━━━━━━\n"
-        wa_text += f"👤 *Cliente:* {customer.get('nombre', 'N/A')}\n"
+        wa_text += f"👤 *Cliente:* {cliente_nombre}\n"
         wa_text += f"📞 *WhatsApp:* {customer.get('telefono', 'N/A')}\n"
         wa_text += f"📍 *Entrega:* {customer.get('localidad', 'N/A')}\n"
         wa_text += f"━━━━━━━━━━━━━━━━\n\n"
 
         for item in items_actuales:
-            # Sincronizado con tus columnas reales
             name = item.get("product_name", "Producto")
             price = float(item.get("price") or 0)
             qty = int(item.get("quantity") or 1)
@@ -95,7 +110,7 @@ async def confirm_order(payload: dict = Body(...)):
         supabase.table("pedidos").insert({
             "nro_pedido": nro_pedido,
             "user_id": user_id,
-            "customer_name": customer.get('nombre'),
+            "customer_name": cliente_nombre,
             "customer_phone": customer.get('telefono'),
             "address": customer.get('localidad'),
             "items": items_for_history,
@@ -103,18 +118,23 @@ async def confirm_order(payload: dict = Body(...)):
             "status": "PENDIENTE_PAGO"
         }).execute()
 
-        # 5. Limpiar carrito temporal en la DB
+        # 🔥 5. DISPARAR NOTIFICACIONES INVISIBLES (Telegram + Email)
+        # Se ejecuta en segundo plano para no demorar la respuesta al cliente
+        background_tasks.add_task(
+            enviar_notificaciones_invisibles, 
+            wa_text, 
+            nro_pedido, 
+            cliente_nombre
+        )
+
+        # 6. Limpiar carrito temporal en la DB
         supabase.table("cart_items").delete().eq("user_id", user_id).execute()
 
-        # 6. Preparar URL de WhatsApp para la tienda
-        nro_tienda = "5493513590425" 
-        wa_url = f"https://wa.me/{nro_tienda}?text={urllib.parse.quote(wa_text)}"
-
+        # 7. Respuesta al Frontend (Sin URL de WhatsApp)
         return {
             "status": "success",
             "nro_pedido": nro_pedido,
-            "total": total_pedido,
-            "whatsapp_url": wa_url
+            "total": total_pedido
         }
 
     except Exception as e:
