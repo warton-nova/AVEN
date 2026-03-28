@@ -50,7 +50,7 @@ async def confirm_order(payload: dict = Body(...)):
             wa_text += f"• {name} (x{qty})\n  _Subtotal: ${subtotal:,.2f}_\n"
 
         wa_text += f"\n━━━━━━━━━━━━━━━━\n"
-        wa_text += f"💰 *TOTAL ESTIMADO: ${total_pedido:,.2f}*"
+        wa_text += f"💰 *TOTAL PEDIDO: ${total_pedido:,.2f}*"
 
         # 3. Generar Nro de Pedido
         ahora = datetime.datetime.now()

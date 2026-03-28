@@ -10,6 +10,7 @@ from database import supabase
 
 router = APIRouter()
 
+
 # --- MODELOS DE DATOS ---
 
 class EventRequest(BaseModel):
@@ -18,11 +19,13 @@ class EventRequest(BaseModel):
     category: Optional[str] = None
     product_id: Optional[str] = None
     product_name: Optional[str] = None
+    quantity: Optional[int] = 1
 
 class MigrateRequest(BaseModel):
     old_id: str
     new_id: str
     nro_pedido: str  # <--- Nuevo campo para el ID único del pedido
+
 
 # --- FUNCIONES DE SOPORTE PARA SUPABASE ---
 
@@ -49,8 +52,9 @@ async def get_cart_from_supabase(user_id: str):
     
     return lista_detallada, total_acumulado, nombres_simples
 
-async def add_item_to_supabase(user_id: str, product_name: str):
-    """Inserta o actualiza un producto en el carrito"""
+
+async def add_item_to_supabase(user_id: str, product_name: str, quantity: int = 1): # <-- Añadimos quantity
+    """Inserta o actualiza un producto en el carrito con la cantidad especificada"""
     prod_res = supabase.table("products").select("precio").eq("nombre", product_name).single().execute()
     if not prod_res.data:
         return
@@ -59,15 +63,19 @@ async def add_item_to_supabase(user_id: str, product_name: str):
     cart_res = supabase.table("cart_items").select("*").eq("user_id", user_id).eq("product_name", product_name).execute()
     
     if cart_res.data:
-        new_qty = cart_res.data[0]['quantity'] + 1
+        # Sumamos la cantidad nueva a la que ya existía
+        new_qty = cart_res.data[0]['quantity'] + quantity 
         supabase.table("cart_items").update({"quantity": new_qty}).eq("id", cart_res.data[0]['id']).execute()
     else:
+        # Insertamos con la cantidad que pidió el usuario
         supabase.table("cart_items").insert({
             "user_id": user_id,
             "product_name": product_name,
-            "quantity": 1,
+            "quantity": quantity, 
             "price": precio
         }).execute()
+
+
 
 # --- ENDPOINTS ---
 
@@ -82,7 +90,8 @@ async def handle_event(req: EventRequest):
             
             if req.type == "add_to_cart":
                 if req.product_name:
-                    await add_item_to_supabase(req.user_id, req.product_name)
+                    # Pasamos req.quantity (que por defecto es 1)
+                    await add_item_to_supabase(req.user_id, req.product_name, req.quantity)
                     res_text = f"✅ **{req.product_name}** agregado al pedido."
 
             elif req.type == "clear_cart":
