@@ -124,6 +124,7 @@ async def confirm_order(background_tasks: BackgroundTasks, payload: dict = Body(
 
         # 🔥 5. DISPARAR NOTIFICACIONES INVISIBLES (Telegram + Email)
         # Se ejecuta en segundo plano para no demorar la respuesta al cliente
+        print(f"DEBUG TG: estoy AQUI")
         background_tasks.add_task(
             enviar_notificaciones_invisibles, 
             wa_text, 
