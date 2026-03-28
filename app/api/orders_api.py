@@ -36,9 +36,9 @@ def enviar_notificaciones_invisibles(wa_text, nro_pedido, cliente_nombre):
             print(f"⚠️ Error Telegram detalle: {getattr(e.response, 'text', str(e))}")
             #print(f"⚠️ Error Telegram: {e}")
 
-    # --- 2. EMAIL (GMAIL SMTP) ---
+    # --- 2. EMAIL (GMAIL SMTP con TLS) ---
     em_user = os.getenv("EMAIL_USER")
-    em_pass = os.getenv("EMAIL_PASS")       # Recordá: Usar 'Contraseña de Aplicación' de Google
+    em_pass = os.getenv("EMAIL_PASS")
     em_admin = os.getenv("EMAIL_ADMIN")
 
     if em_user and em_pass and em_admin:
@@ -49,13 +49,14 @@ def enviar_notificaciones_invisibles(wa_text, nro_pedido, cliente_nombre):
             msg['From'] = em_user
             msg['To'] = em_admin
 
-            # Conexión segura con Gmail
-            with smtplib.SMTP_SSL('smtp.gmail.com', 465) as server:
+            # Cambiamos a puerto 587 con STARTTLS (Más compatible con Render)
+            with smtplib.SMTP('smtp.gmail.com', 587) as server:
+                server.starttls() # Cifrado seguro
                 server.login(em_user, em_pass)
                 server.send_message(msg)
-            print(f"📧 Email enviado a administración: Pedido #{nro_pedido}")
+            print(f"📧 Email enviado con éxito: Pedido #{nro_pedido}")
         except Exception as e:
-            print(f"⚠️ Error Email: {e}")
+            print(f"⚠️ Error Email detalle: {e}")
 
 
 @router.post("/confirm_order")

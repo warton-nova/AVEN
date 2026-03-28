@@ -408,6 +408,11 @@ window.finalizarPedidoApp = async function() {
             })
         });
 
+        // Verificamos si la respuesta es válida antes de convertir a JSON
+        if (!response.ok) {
+            throw new Error(`Error del servidor: ${response.status}`);
+        }
+
         const result = await response.json();
 
         if (result.status === "success") {
@@ -446,6 +451,11 @@ window.finalizarPedidoApp = async function() {
             // 5. Limpiar botones de la interfaz
             if(document.getElementById("btnViewCart")) document.getElementById("btnViewCart").style.display = "none";
             if(document.getElementById("btnClearCart")) document.getElementById("btnClearCart").style.display = "none";
+            // AGREGAR: Limpieza final de seguridad
+            btn.innerHTML = "✅ Pedido Enviado"; // Para que no quede en "Registrando"
+            // Vaciar el carrito localmente para que la interfaz se actualice a cero
+            if (window.cart) window.cart = [];
+            if (window.renderCart) window.renderCart([]);
 
         } else {
             throw new Error(result.message || "Error al procesar el pedido");
@@ -453,10 +463,15 @@ window.finalizarPedidoApp = async function() {
 
     } catch (error) {
         console.error("❌ Error:", error);
-        alert("Hubo un problema: " + error.message);
+        // IMPORTANTE: Devolvemos el botón a su estado original para que el usuario pueda reintentar
         btn.innerHTML = textoOriginal;
         btn.disabled = false;
         btn.style.opacity = "1";
+
+        // Mostramos el error en el chat en lugar de un alert molesto
+        if (window.showMessage) {
+            window.showMessage("⚠️ No pudimos procesar el pedido: " + error.message, 'bot');
+        }
     }
 };
 
