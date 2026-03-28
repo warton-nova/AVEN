@@ -1,9 +1,44 @@
+import os
+import requests
+import smtplib
 from fastapi import APIRouter, Body, HTTPException
 import datetime
 import urllib.parse
-from database import supabase 
+from database import supabase
+from email.mime.text import MIMEText
 
 router = APIRouter()
+
+
+def enviar_notificaciones_invisibles(wa_text, nro_pedido, cliente_nombre):
+    # 1. Telegram
+    tg_token = os.getenv("TELEGRAM_TOKEN")
+    tg_chat_id = os.getenv("TELEGRAM_CHAT_ID")
+    if tg_token and tg_chat_id:
+        try:
+            url = f"https://api.telegram.org/bot{tg_token}/sendMessage"
+            payload = {"chat_id": tg_chat_id, "text": wa_text, "parse_mode": "Markdown"}
+            requests.post(url, json=payload, timeout=8)
+        except Exception as e:
+            print(f"⚠️ Error Telegram: {e}")
+
+    # 2. Email
+    em_user = os.getenv("EMAIL_USER")
+    em_pass = os.getenv("EMAIL_PASS")
+    em_admin = os.getenv("EMAIL_ADMIN")
+    if em_user and em_pass and em_admin:
+        try:
+            asunto = f"📦 NUEVO PEDIDO #{nro_pedido} - {cliente_nombre}"
+            msg = MIMEText(wa_text)
+            msg['Subject'] = asunto
+            msg['From'] = em_user
+            msg['To'] = em_admin
+            with smtplib.SMTP_SSL('smtp.gmail.com', 465) as server:
+                server.login(em_user, em_pass)
+                server.send_message(msg)
+        except Exception as e:
+            print(f"⚠️ Error Email: {e}")
+
 
 @router.post("/confirm_order")
 async def confirm_order(payload: dict = Body(...)):
