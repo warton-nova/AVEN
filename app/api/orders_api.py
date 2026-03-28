@@ -124,13 +124,18 @@ async def confirm_order(background_tasks: BackgroundTasks, payload: dict = Body(
 
         # 🔥 5. DISPARAR NOTIFICACIONES INVISIBLES (Telegram + Email)
         # Se ejecuta en segundo plano para no demorar la respuesta al cliente
-        print(f"DEBUG TG: estoy AQUI")
+        print(f"DEBUG TG: estoy AQUI antes de enviar_notificaciones_invisibles")
+        enviar_notificaciones_invisibles(wa_text, nro_pedido, cliente_nombre)
+        print(f"DEBUG TG: sigo AQUI despues de enviar_notificaciones_invisibles")
+
+        '''
         background_tasks.add_task(
             enviar_notificaciones_invisibles, 
             wa_text, 
             nro_pedido, 
             cliente_nombre
         )
+        '''
 
         # 6. Limpiar carrito temporal en la DB
         supabase.table("cart_items").delete().eq("user_id", user_id).execute()
