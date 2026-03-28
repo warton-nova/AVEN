@@ -231,8 +231,46 @@ window.loadProductsByCategory = async function(cat) {
 };
 
 // --- 5. ACCIONES GLOBALES ---
-window.viewCart = function() {
-    sendEvent({ user_id: userId, type: "view_cart", customer_data: customerData });
+window.viewCart = async function() {
+    console.log("🛒 Abriendo carrito para el usuario:", userId);
+
+    // 1. Abrimos el modal inmediatamente para dar feedback visual
+    const modal = document.getElementById('customerModal');
+    if (modal) {
+        modal.style.display = 'flex';
+    }
+
+    // 2. Pedimos los productos actuales al servidor
+    try {
+        const response = await fetch(`/get_cart?user_id=${userId}`);
+        const result = await response.json();
+
+        if (result.status === "success" && result.action.products.length > 0) {
+            // 3. Decidimos qué vista mostrar en el modal
+            // Si ya tenemos nombre y localidad, vamos al Resumen (Vista B)
+            // Si faltan datos, vamos al Formulario (Vista A)
+            const tieneDatos = customerData && customerData.nombre && customerData.localidad;
+            
+            if (tieneDatos) {
+                document.getElementById('modalFormView').style.display = 'none';
+                document.getElementById('modalSummaryView').style.display = 'block';
+            } else {
+                document.getElementById('modalFormView').style.display = 'block';
+                document.getElementById('modalSummaryView').style.display = 'none';
+            }
+
+            // 4. IMPORTANTE: Llamamos a handleAction para que dibuje la tabla de productos
+            handleAction(result, "view_cart");
+
+        } else {
+            // Si el carrito está vacío, avisamos y cerramos
+            alert("Tu carrito todavía está vacío.");
+            if (modal) modal.style.display = 'none';
+        }
+    } catch (error) {
+        console.error("❌ Error al obtener el carrito:", error);
+        alert("No se pudo cargar el carrito. Reintenta en un momento.");
+    }
 };
 
 window.saveCustomerModal = async function() {
