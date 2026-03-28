@@ -386,18 +386,19 @@ window.vaciarPedido = async function() {
 };
 
 
+
 window.finalizarPedidoApp = async function() {
     const btn = document.getElementById("btnFinalizarPedido");
     if (!btn) return;
 
-    // 1. UI: Bloqueamos el botón
+    // 1. Bloqueo de UI
     const textoOriginal = btn.innerHTML;
     btn.innerHTML = "⏳ Registrando Pedido...";
     btn.disabled = true;
     btn.style.opacity = "0.7";
 
     try {
-        // 2. LLAMADA AL SERVIDOR
+        // 2. Llamada al servidor
         const response = await fetch("/confirm_order", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -410,25 +411,30 @@ window.finalizarPedidoApp = async function() {
         const result = await response.json();
 
         if (result.status === "success") {
-            // 3. ÉXITO: Cerramos el modal
+            // 3. Cerrar modal y abrir WhatsApp de notificación
             document.getElementById('customerModal').style.display = 'none';
+            
+            if (result.whatsapp_url) {
+                window.open(result.whatsapp_url, '_blank');
+            }
 
-            // 4. OSVI: Mensaje 100% automático (SIN mención a WhatsApp)
+            // 4. Mostrar Ticket en el Chat
             if (window.showMessage) {
-                // 1. Capturamos el contenido de la tabla que el usuario tiene abierta en el modal
-                const tablaResumen = document.getElementById("summaryContent").innerHTML;
+                let tablaResumenRaw = document.getElementById("summaryContent").innerHTML;
+                
+                // Limpieza de botones de edición para que el ticket sea estético
+                const tempDiv = document.createElement('div');
+                tempDiv.innerHTML = tablaResumenRaw;
+                tempDiv.querySelectorAll('button, .btn-editar, a, i, span[style*="cursor:pointer"]').forEach(el => el.remove());
+                const tablaLimpia = tempDiv.innerHTML;
 
-                // 2. Armamos el ticket con el detalle incluido
                 const ticketHTML = `
-                    <div style="background: #fff; border: 2px solid #28a745; border-radius: 10px; padding: 15px; margin: 10px 0; font-family: sans-serif; box-shadow: 0 4px 6px rgba(0,0,0,0.1); max-width: 100%;">
+                    <div style="background: #fff; border: 2px solid #28a745; border-radius: 10px; padding: 15px; margin: 10px 0; font-family: sans-serif; box-shadow: 0 4px 6px rgba(0,0,0,0.1); color: #333;">
                         <h4 style="margin: 0 0 10px 0; color: #28a745; border-bottom: 1px solid #eee; padding-bottom: 5px;">✅ Pedido Confirmado</h4>
-                        
-                        <!-- Aquí se inyecta el detalle de productos -->
-                        <div style="margin-bottom: 15px; font-size: 12px;">
-                            ${tablaResumen}
+                        <div style="margin-bottom: 15px; font-size: 12px; overflow-x: auto;">
+                            ${tablaLimpia}
                         </div>
-
-                        <div style="background: #f9f9f9; padding: 10px; border-radius: 6px;">
+                        <div style="background: #f9f9f9; padding: 10px; border-radius: 6px; border: 1px solid #eee;">
                             <p style="font-size: 13px; margin: 0; color: #555;">
                                 Orden: <strong>#ORD-${result.nro_pedido}</strong><br>
                                 <span style="font-size: 15px; color: #000;">TOTAL PEDIDO: <strong>$${result.total.toLocaleString()}</strong></span>
@@ -437,29 +443,21 @@ window.finalizarPedidoApp = async function() {
                     </div>
                 `;
 
-                // 3. Lo enviamos al chat
                 window.showMessage(ticketHTML, 'bot');
-                window.showMessage("¡Excelente! Tu pedido ya ingresó a nuestro sistema. Arriba tenés el detalle final. Un asesor de OLB Dental lo procesará a la brevedad. 🦷✨", 'bot');
+                window.showMessage("¡Excelente! Tu pedido ya ingresó a nuestro sistema. Arriba tienes el detalle final. Un asesor lo procesará a la brevedad. 🦷✨", 'bot');
             }
 
-            // 5. LIMPIEZA: Ocultamos botones de carrito
+            // 5. Limpiar botones de la interfaz
             if(document.getElementById("btnViewCart")) document.getElementById("btnViewCart").style.display = "none";
             if(document.getElementById("btnClearCart")) document.getElementById("btnClearCart").style.display = "none";
 
-            // OPCIONAL: Podés disparar un evento para que el backend vacíe la tabla cart_items
-            fetch("/event", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ user_id: userId, type: "clear_cart" })
-            });
-
         } else {
-            throw new Error(result.message || "Error en el servidor");
+            throw new Error(result.message || "Error al procesar el pedido");
         }
 
     } catch (error) {
-        console.error("❌ Error al finalizar pedido:", error);
-        alert("Hubo un problema al procesar tu pedido. Por favor, intenta nuevamente.");
+        console.error("❌ Error:", error);
+        alert("Hubo un problema: " + error.message);
         btn.innerHTML = textoOriginal;
         btn.disabled = false;
         btn.style.opacity = "1";

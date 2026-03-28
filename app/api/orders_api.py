@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Body, HTTPException
 import datetime
 import urllib.parse
-from database import supabase # Importamos tu conexión central
+from database import supabase 
 
 router = APIRouter()
 
@@ -15,7 +15,6 @@ async def confirm_order(payload: dict = Body(...)):
 
     try:
         # 1. Obtener items del carrito temporal
-        # Asegúrate de que el nombre de la tabla sea 'cart_items'
         res_cart = supabase.table("cart_items").select("*").eq("user_id", user_id).execute()
         items_actuales = res_cart.data
 
@@ -34,10 +33,11 @@ async def confirm_order(payload: dict = Body(...)):
         wa_text += f"━━━━━━━━━━━━━━━━\n\n"
 
         for item in items_actuales:
-            # Soporte para nombres de columnas español/inglés
-            name = item.get("name") or item.get("nombre", "Producto")
-            price = float(item.get("precio") or item.get("price") or 0)
-            qty = int(item.get("qty") or 1)
+            # Sincronizado con tus columnas reales
+            name = item.get("product_name", "Producto")
+            price = float(item.get("price") or 0)
+            qty = int(item.get("quantity") or 1)
+            
             subtotal = price * qty
             total_pedido += subtotal
             
@@ -52,7 +52,7 @@ async def confirm_order(payload: dict = Body(...)):
         wa_text += f"\n━━━━━━━━━━━━━━━━\n"
         wa_text += f"💰 *TOTAL PEDIDO: ${total_pedido:,.2f}*"
 
-        # 3. Generar Nro de Pedido
+        # 3. Generar Nro de Pedido único
         ahora = datetime.datetime.now()
         nro_pedido = f"{ahora.day}{ahora.minute}{user_id[-3:].upper()}"
 
@@ -68,17 +68,16 @@ async def confirm_order(payload: dict = Body(...)):
             "status": "PENDIENTE_PAGO"
         }).execute()
 
-        # 5. Limpiar carrito temporal
+        # 5. Limpiar carrito temporal en la DB
         supabase.table("cart_items").delete().eq("user_id", user_id).execute()
 
-        # 6. Preparar URL de WhatsApp (Tu nro de tienda)
+        # 6. Preparar URL de WhatsApp para la tienda
         nro_tienda = "5493513590425" 
         wa_url = f"https://wa.me/{nro_tienda}?text={urllib.parse.quote(wa_text)}"
 
         return {
             "status": "success",
             "nro_pedido": nro_pedido,
-            "items": items_for_history,
             "total": total_pedido,
             "whatsapp_url": wa_url
         }
