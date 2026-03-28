@@ -415,26 +415,43 @@ window.finalizarPedidoApp = async function() {
 
             // 4. OSVI: Mensaje 100% automático (SIN mención a WhatsApp)
             if (window.showMessage) {
+                // 1. Capturamos el contenido de la tabla que el usuario tiene abierta en el modal
+                const tablaResumen = document.getElementById("summaryContent").innerHTML;
+
+                // 2. Armamos el ticket con el detalle incluido
                 const ticketHTML = `
-                    <div style="background: #fff; border: 2px solid #28a745; border-radius: 10px; padding: 15px; margin: 10px 0; font-family: sans-serif; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
-                        <h4 style="margin: 0 0 5px 0; color: #28a745;">✅ Pedido Confirmado</h4>
-                        <p style="font-size: 13px; margin: 0; color: #555;">
-                            Orden: <strong>#ORD-${result.nro_pedido}</strong><br>
-                            Total: <strong>$${result.total.toLocaleString()}</strong>
-                        </p>
+                    <div style="background: #fff; border: 2px solid #28a745; border-radius: 10px; padding: 15px; margin: 10px 0; font-family: sans-serif; box-shadow: 0 4px 6px rgba(0,0,0,0.1); max-width: 100%;">
+                        <h4 style="margin: 0 0 10px 0; color: #28a745; border-bottom: 1px solid #eee; padding-bottom: 5px;">✅ Pedido Confirmado</h4>
+                        
+                        <!-- Aquí se inyecta el detalle de productos -->
+                        <div style="margin-bottom: 15px; font-size: 12px;">
+                            ${tablaResumen}
+                        </div>
+
+                        <div style="background: #f9f9f9; padding: 10px; border-radius: 6px;">
+                            <p style="font-size: 13px; margin: 0; color: #555;">
+                                Orden: <strong>#ORD-${result.nro_pedido}</strong><br>
+                                <span style="font-size: 15px; color: #000;">TOTAL PEDIDO: <strong>$${result.total.toLocaleString()}</strong></span>
+                            </p>
+                        </div>
                     </div>
                 `;
+
+                // 3. Lo enviamos al chat
                 window.showMessage(ticketHTML, 'bot');
-                // MENSAJE CORREGIDO:
-                window.showMessage("¡Excelente! Tu pedido ya ingresó a nuestro sistema. El **Total Pedido** final es el indicado en el ticket de arriba. Un asesor de OLB Dental lo procesará a la brevedad. 🦷✨", 'bot');
+                window.showMessage("¡Excelente! Tu pedido ya ingresó a nuestro sistema. Arriba tenés el detalle final. Un asesor de OLB Dental lo procesará a la brevedad. 🦷✨", 'bot');
             }
 
             // 5. LIMPIEZA: Ocultamos botones de carrito
             if(document.getElementById("btnViewCart")) document.getElementById("btnViewCart").style.display = "none";
             if(document.getElementById("btnClearCart")) document.getElementById("btnClearCart").style.display = "none";
 
-            // NOTA: Hemos eliminado el bloque de window.open(result.whatsapp_url)
-            // para que no se abra ninguna pestaña extra.
+            // OPCIONAL: Podés disparar un evento para que el backend vacíe la tabla cart_items
+            fetch("/event", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ user_id: userId, type: "clear_cart" })
+            });
 
         } else {
             throw new Error(result.message || "Error en el servidor");
