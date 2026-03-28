@@ -12,10 +12,12 @@ router = APIRouter()
 
 def enviar_notificaciones_invisibles(wa_text, nro_pedido, cliente_nombre):
     # Envía alertas a la tienda vía Telegram y Gmail de forma asíncrona.
+    print(f"--- Iniciando Notificaciones para #{nro_pedido} ---")   #debug
 
     # --- 1. TELEGRAM ---
     tg_token = os.getenv("TELEGRAM_TOKEN")
     tg_chat_id = os.getenv("TELEGRAM_CHAT_ID")
+    print(f"DEBUG TG: Token existe? {bool(tg_token)} | ID existe? {bool(tg_chat_id)}")
 
     if tg_token and tg_chat_id:
         try:
@@ -30,7 +32,9 @@ def enviar_notificaciones_invisibles(wa_text, nro_pedido, cliente_nombre):
             requests.post(url, json=payload, timeout=10)
             print(f"🚀 Notificación Telegram enviada: Pedido #{nro_pedido}")
         except Exception as e:
-            print(f"⚠️ Error Telegram: {e}")
+            # ESTO ES CLAVE: Si Telegram falla, imprimimos el porqué
+            print(f"⚠️ Error Telegram detalle: {getattr(e.response, 'text', str(e))}")
+            #print(f"⚠️ Error Telegram: {e}")
 
     # --- 2. EMAIL (GMAIL SMTP) ---
     em_user = os.getenv("EMAIL_USER")
