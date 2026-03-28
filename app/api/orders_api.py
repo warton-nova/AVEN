@@ -1,11 +1,11 @@
 import os
 import requests
-import smtplib
 from fastapi import APIRouter, Body, HTTPException, BackgroundTasks
 import datetime
 import urllib.parse
 from database import supabase
-from email.mime.text import MIMEText
+# import smtplib                            # para enviar Gmail     
+# from email.mime.text import MIMEText      # para enviar Gmail
 
 router = APIRouter()
 
@@ -36,6 +36,7 @@ def enviar_notificaciones_invisibles(wa_text, nro_pedido, cliente_nombre):
             print(f"⚠️ Error Telegram detalle: {getattr(e.response, 'text', str(e))}")
             #print(f"⚠️ Error Telegram: {e}")
 
+    '''  PROBLEMAS CON LOS PUERTOS BLOQUEADOS POR GMAIL. Ver plataforma Resend.com como alternativa
     # --- 2. EMAIL (GMAIL SMTP con TLS) ---
     em_user = os.getenv("EMAIL_USER")
     em_pass = os.getenv("EMAIL_PASS")
@@ -57,7 +58,7 @@ def enviar_notificaciones_invisibles(wa_text, nro_pedido, cliente_nombre):
             print(f"📧 Email enviado con éxito: Pedido #{nro_pedido}")
         except Exception as e:
             print(f"⚠️ Error Email detalle: {e}")
-
+    '''
 
 @router.post("/confirm_order")
 async def confirm_order(background_tasks: BackgroundTasks, payload: dict = Body(...)):

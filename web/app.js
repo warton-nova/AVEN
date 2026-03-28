@@ -401,7 +401,6 @@ window.finalizarPedidoApp = async function() {
     btn.disabled = true;
     btn.style.opacity = "0.7";
 
-    // Nota: Asegúrate que userId y customerData existan en tu scope global de app.js
     try {
         console.log("📡 [DEBUG 2] Enviando datos al servidor...");
         
@@ -420,7 +419,11 @@ window.finalizarPedidoApp = async function() {
         console.log("📥 [DEBUG 3] Respuesta recibida:", result);
 
         if (result.status === "success") {
-            console.log("✅ [DEBUG 4] Éxito. Transformando Modal Summary...");
+            console.log("✅ [DEBUG 4] Éxito. Ocultando botones de gestión y transformando Modal...");
+
+            // --- NUEVO: Ocultar botones de la interfaz principal inmediatamente ---
+            if(document.getElementById("btnViewCart")) document.getElementById("btnViewCart").style.display = "none";
+            if(document.getElementById("btnClearCart")) document.getElementById("btnClearCart").style.display = "none";
 
             // --- A. MOSTRAR TICKET EN EL CHAT (Se hace de fondo) ---
             if (window.showMessage) {
@@ -448,8 +451,6 @@ window.finalizarPedidoApp = async function() {
             }
 
             // --- B. CAMBIAR CONTENIDO DEL MODAL (Confirmación Manual) ---
-            
-            // Ocultamos la tabla de resumen para poner el mensaje de éxito
             const summaryContent = document.getElementById("summaryContent");
             if (summaryContent) {
                 summaryContent.innerHTML = `
@@ -476,18 +477,16 @@ window.finalizarPedidoApp = async function() {
                 document.getElementById('customerModal').style.display = 'none';
 
                 // 2. RESET PARA EL SEGUNDO PEDIDO
-                // Volvemos a la Vista A (Formulario) por si quiere comprar de nuevo después
                 document.getElementById('modalFormView').style.display = 'block';
                 document.getElementById('modalSummaryView').style.display = 'none';
                 
-                // Mostrar botones de la interfaz principal
-                if(document.getElementById("btnViewCart")) document.getElementById("btnViewCart").style.display = "block";
-                if(document.getElementById("btnClearCart")) document.getElementById("btnClearCart").style.display = "block";
+                // IMPORTANTE: NO forzamos display: block de los botones aquí.
+                // Se quedarán ocultos hasta que el usuario agregue algo nuevo al carrito.
                 
-                // Restaurar botón a su estado original
+                // Restaurar botón a su estado original para el próximo uso
                 btn.innerHTML = textoOriginal;
                 btn.style.backgroundColor = colorOriginal;
-                btn.onclick = window.finalizarPedidoApp; // Re-asociar función de compra
+                btn.onclick = window.finalizarPedidoApp; 
 
                 // Vaciar Carrito
                 if (window.cart) window.cart = [];
