@@ -10,31 +10,58 @@ from database import supabase
 router = APIRouter()
 
 
-def enviar_notificaciones_invisibles(wa_text, nro_pedido, cliente_nombre):
-    # Envía alertas a la tienda vía Telegram y Gmail de forma asíncrona.
-    print(f"--- Iniciando Notificaciones para #{nro_pedido} ---")   #debug
+def enviar_notificaciones_invisibles(nro_pedido, customer, items, total):
+    """
+    Envía alertas a la tienda vía Telegram de forma asíncrona.
+    Ahora recibe datos estructurados para armar un ticket profesional.
+    """
+    print(f"--- 🔔 Iniciando Notificaciones para #ORD-{nro_pedido} ---")
 
-    # --- 1. TELEGRAM ---
     tg_token = os.getenv("TELEGRAM_TOKEN")
     tg_chat_id = os.getenv("TELEGRAM_CHAT_ID")
-    print(f"DEBUG TG: Token existe? {bool(tg_token)} | ID existe? {bool(tg_chat_id)}")
 
     if tg_token and tg_chat_id:
         try:
-            # Limpiamos un poco el texto para evitar errores de parseo en Telegram
-            tg_text = wa_text.replace("_", " ").replace("*", "**")
+            linea = "━━━━━━━━━━━━━━━━"
+            
+            # 1. Construimos el mensaje con los datos que AHORA SÍ recibe la función
+            tg_text = (
+                f"📦 *NUEVO PEDIDO #ORD-{nro_pedido}*\n"
+                f"{linea}\n"
+                f"👤 *Cliente:* {customer.get('nombre', 'N/A')}\n"
+                f"📞 *Tel:* {customer.get('telefono', 'N/A')}\n"
+                f"📍 *Loc:* {customer.get('localidad', 'N/A')}\n\n"
+                f"🛒 *DETALLE DEL PEDIDO:*\n"
+            )
+
+            # 2. Iteramos los items (que vienen de items_for_history)
+            for prod in items:
+                # Usamos los nombres de llaves que definiste en el router: name, qty, subtotal
+                tg_text += f"• {prod['name']} (x{prod['qty']}) - ${prod['subtotal']:,.2f}\n"
+
+            # 3. Pie del mensaje
+            tg_text += (
+                f"\n{linea}\n"
+                f"💰 *TOTAL A COBRAR: ${total:,.2f}*\n"
+                f"{linea}"
+            )
+
             url = f"https://api.telegram.org/bot{tg_token}/sendMessage"
             payload = {
                 "chat_id": tg_chat_id, 
                 "text": tg_text, 
                 "parse_mode": "Markdown"
             }
-            requests.post(url, json=payload, timeout=10)
-            print(f"🚀 Notificación Telegram enviada: Pedido #{nro_pedido}")
+            
+            response = requests.post(url, json=payload, timeout=10)
+            
+            if response.ok:
+                print(f"🚀 Notificación Telegram enviada: Pedido #ORD-{nro_pedido}")
+            else:
+                print(f"⚠️ Telegram rechazó el mensaje: {response.text}")
+
         except Exception as e:
-            # ESTO ES CLAVE: Si Telegram falla, imprimimos el porqué
-            print(f"⚠️ Error Telegram detalle: {getattr(e.response, 'text', str(e))}")
-            #print(f"⚠️ Error Telegram: {e}")
+            print(f"⚠️ Error crítico en Telegram: {str(e)}")
 
     '''  PROBLEMAS CON LOS PUERTOS BLOQUEADOS POR GMAIL. Ver plataforma Resend.com como alternativa
     # --- 2. EMAIL (GMAIL SMTP con TLS) ---
@@ -59,6 +86,7 @@ def enviar_notificaciones_invisibles(wa_text, nro_pedido, cliente_nombre):
         except Exception as e:
             print(f"⚠️ Error Email detalle: {e}")
     '''
+
 
 @router.post("/confirm_order")
 async def confirm_order(background_tasks: BackgroundTasks, payload: dict = Body(...)):
@@ -124,11 +152,16 @@ async def confirm_order(background_tasks: BackgroundTasks, payload: dict = Body(
         # IMPORTANTE: NO llamar a la función directo, usar background_tasks
         print("🕒 [PASO 8] Programando notificaciones en segundo plano...", flush=True)
         
+        # 🔥 5. DISPARAR NOTIFICACIONES
+        # Pasamos el nro_pedido, el objeto customer, la lista de productos y el total
+        print("🕒 [PASO 8] Programando notificaciones en segundo plano...", flush=True)
+        
         background_tasks.add_task(
             enviar_notificaciones_invisibles, 
-            wa_text, 
-            nro_pedido, 
-            cliente_nombre
+            nro_pedido,         # 1er parámetro
+            customer,           # 2do parámetro (diccionario con nombre, tel, localidad)
+            items_for_history,  # 3er parámetro (lista de productos con name, qty, subtotal)
+            total_pedido        # 4to parámetro (el monto final)
         )
 
         # 6. Limpiar carrito
