@@ -4,94 +4,154 @@ from langchain_core.messages import SystemMessage, ToolMessage
 from langchain_core.tools import tool
 from app.core.llm_client import LLMClient 
 from app.core.prompt_loader import PromptLoader 
-from database import supabase 
+from database import supabase
+from app.services.nlp.context_builder import get_optimized_context
 
 llm_instance = LLMClient()
 prompt_loader = PromptLoader()
+
 
 # --- 1. HERRAMIENTAS (TOOLS) ---
 
 @tool
 def buscar_productos_supabase(query: str):
-    """Busca productos en el catálogo oficial de OLB Dental."""
+    """Busca productos en el catálogo. Soporta múltiples palabras clave."""
     try:
-        res = supabase.table("products").select("*").or_(
-            f"nombre.ilike.%{query}%,categoria.ilike.%{query}%,marca.ilike.%{query}%"
-        ).limit(10).execute()
-        return res.data if res.data else "No se encontraron productos."
+        # Limpieza básica y separación por espacios
+        keywords = [k.strip() for k in query.split() if len(k) > 2]
+        
+        # Construimos un filtro dinámico: cada palabra debe estar en nombre, categoria o marca
+        # Ejemplo: "resina filtek" -> .ilike(nombre, %resina%).ilike(nombre, %filtek%)
+        rpc_query = supabase.table("products").select("*")
+        
+        for k in keywords:
+            # Usamos un filtro 'or' para que la palabra 'k' esté en alguna de las 3 columnas
+            rpc_query = rpc_query.or_(f"nombre.ilike.%{k}%,categoria.ilike.%{k}%,marca.ilike.%{k}%")
+        
+        res = rpc_query.limit(10).execute()
+        
+        if not res.data:
+            return f"No encontré nada con '{query}'. Intentá con menos palabras (ej: solo 'Filtek')."
+            
+        return res.data
     except Exception as e:
         return f"Error en búsqueda: {str(e)}"
 
+
 @tool
-def gestionar_carrito_supabase(nombre_producto: str, accion: str, user_id: str):
+def gestionar_carrito_supabase(nombre_producto: str, accion: str, user_id: str, cantidad: int = 1):
     """
-    Agrega o quita productos del pedido. 
-    user_id: ID técnico del usuario (u_...). 
-    accion: 'agregar' o 'quitar'.
+    Gestiona productos en el pedido.
+    accion: 'agregar' (suma cantidad), 'quitar' (resta cantidad), 'eliminar' (borra el item).
+    cantidad: número de unidades a procesar.
     """
     try:
+        # 1. Búsqueda de identidad del producto
+        res_p = supabase.table("products").select("nombre, precio").ilike("nombre", f"%{nombre_producto}%").limit(1).execute()
+        
+        if not res_p.data:
+            return f"No encontré '{nombre_producto}' en el catálogo."
+
+        prod_real = res_p.data[0]['nombre']
+        precio_real = float(res_p.data[0]['precio'])
+
+        # 2. Consultar estado actual del carrito
+        res_cart = supabase.table("cart_items").select("*").eq("user_id", user_id).eq("product_name", prod_real).execute()
+        
+        existente = res_cart.data[0] if res_cart.data else None
+
         if accion == "agregar":
-            # 1. BUSQUEDA OBLIGATORIA DEL PRECIO REAL EN EL CATÁLOGO
-            res_p = supabase.table("products").select("nombre, precio").ilike("nombre", f"%{nombre_producto}%").limit(1).execute()
-            
-            if not res_p.data:
-                return f"No encontré '{nombre_producto}' en el catálogo. ¿Podés ser más específico?"
-
-            prod_real = res_p.data[0]['nombre']
-            precio_real = float(res_p.data[0]['precio'])
-
-            # 2. VERIFICAR SI YA EXISTE PARA SUMAR (EVITAR REPETIDOS)
-            res_cart = supabase.table("cart_items").select("*").eq("user_id", user_id).eq("product_name", prod_real).execute()
-            
-            if res_cart.data:
-                nueva_qty = res_cart.data[0]['quantity'] + 1
-                supabase.table("cart_items").update({"quantity": nueva_qty}).eq("id", res_cart.data[0]['id']).execute()
-                return f"✅ Sumé otra unidad de '{prod_real}'. Ahora tenés {nueva_qty}."
+            nueva_qty = (existente['quantity'] + cantidad) if existente else cantidad
+            if existente:
+                supabase.table("cart_items").update({"quantity": nueva_qty}).eq("id", existente['id']).execute()
             else:
-                # 3. INSERTAR NUEVO CON EL PRECIO REAL Y EL ID TÉCNICO
                 supabase.table("cart_items").insert({
-                    "user_id": user_id, 
-                    "product_name": prod_real, 
-                    "quantity": 1, 
-                    "price": precio_real
+                    "user_id": user_id, "product_name": prod_real, "quantity": cantidad, "price": precio_real
                 }).execute()
-                return f"✅ Agregué '{prod_real}' al pedido (${precio_real})."
+            return f"✅ Agregados {cantidad} de '{prod_real}'. Total: {nueva_qty}."
 
         elif accion == "quitar":
-            supabase.table("cart_items").delete().eq("user_id", user_id).ilike("product_name", f"%{nombre_producto}%").execute()
-            return f"🗑️ Quité '{nombre_producto}' del pedido."
+            if not existente:
+                return f"No tenés '{prod_real}' en tu carrito."
+            
+            nueva_qty = existente['quantity'] - cantidad
+            if nueva_qty <= 0:
+                supabase.table("cart_items").delete().eq("id", existente['id']).execute()
+                return f"🗑️ Se eliminó '{prod_real}' del carrito (cantidad llegó a 0)."
+            else:
+                supabase.table("cart_items").update({"quantity": nueva_qty}).eq("id", existente['id']).execute()
+                return f"📉 Resté {cantidad} de '{prod_real}'. Quedan: {nueva_qty}."
+
+        elif accion == "eliminar":
+            supabase.table("cart_items").delete().eq("user_id", user_id).eq("product_name", prod_real).execute()
+            return f"🗑️ Eliminé por completo '{prod_real}' del pedido."
 
     except Exception as e:
-        return f"Error técnico en la base de datos: {str(e)}"
+        return f"Error técnico: {str(e)}"
 
-tools_list = [buscar_productos_supabase, gestionar_carrito_supabase]
+
+@tool
+def ver_carrito_completo(user_id: str):
+    """Muestra la lista total de productos en el carrito del usuario."""
+    try:
+        res = supabase.table("cart_items").select("*").eq("user_id", user_id).execute()
+        
+        if not res.data:
+            return "El carrito está vacío."
+        
+        lista_txt = "DETALLE COMPLETO DEL PEDIDO:\n"
+        total_gral = 0
+        for i, item in enumerate(res.data, 1):
+            subtotal = item['quantity'] * item['price']
+            total_gral += subtotal
+            lista_txt += f"{i}. {item['product_name']} | Cant: {item['quantity']} | Precio: ${item['price']} | Subtotal: ${subtotal}\n"
+        
+        lista_txt += f"\nTOTAL ESTIMADO: ${total_gral}"
+        return lista_txt
+        
+    except Exception as e:
+        return f"Error al recuperar el detalle: {str(e)}"
+
+
+tools_list = [buscar_productos_supabase, gestionar_carrito_supabase, ver_carrito_completo]
+
+
 
 # --- 2. NODO DEL AGENTE (Cerebro) ---
+
 def llm_node(state):
+    # 1. Carga de prompts base
     identity = prompt_loader.load("identity.txt")
     rules = prompt_loader.load("rules.txt")
-    
-    # Extraemos el ID del estado (ahora que state.py lo permite)
+
+    # 2. Identificación del usuario
     user_id = state.get("user_id", "u_desconocido")
-    cart = state.get("cart", [])
+
+    # 3. Obtenemos la "Realidad de la DB" en formato texto
+    # Aquí es donde el context_builder hace su magia (Top 5 + Nota de desborde)
+    real_cart_context = get_optimized_context(user_id)
     
-    # Le recordamos a Osvi quién es el usuario y qué tiene puesto
+    # 4. Construcción del System Prompt Híbrido
     system_prompt = (
         f"{identity}\n\n"
-        f"CONTEXTO ACTUAL:\n"
-        f"- ID de Usuario (user_id): {user_id}\n"
-        f"- Carrito en memoria: {cart}\n\n"
-        f"REGLA CRÍTICA: Al usar herramientas de carrito, siempre pasá el user_id: {user_id}\n"
+        f"--- ESTADO DEL PEDIDO EN TIEMPO REAL ---\n"
+        f"{real_cart_context}\n"
+        f"----------------------------------------\n\n"
+        f"REGLA CRÍTICA: El ID de este usuario es {user_id}. Úsalo en todas las tools.\n"
         f"{rules}"
     )
 
+    # 5. Ejecución del modelo con herramientas vinculadas
     model = llm_instance.get_model().bind_tools(tools_list)
     # Combinamos el sistema con el historial de mensajes
     messages = [SystemMessage(content=system_prompt)] + state["messages"]
     
     return {"messages": [model.invoke(messages)]}
 
+
+
 # --- 3. NODO DE HERRAMIENTAS (El "Soldador" de datos) ---
+
 def tool_node(state):
     last_message = state["messages"][-1]
     # Recuperamos el ID real que viene desde el State (inyectado en chat_api)

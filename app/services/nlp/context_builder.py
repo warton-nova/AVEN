@@ -1,36 +1,31 @@
-class ContextBuilder:
+from database import supabase
 
-    def build(self, current_products, previous_products):
+def get_optimized_context(user_id: str):
+    """Trae el carrito real y formatea el contexto con instrucción de desborde."""
+    try:
+        # 1. Consultamos el conteo total para saber si hay "hambre de más"
+        res_count = supabase.table("cart_items").select("*", count="exact").eq("user_id", user_id).execute()
+        total_items = res_count.count if res_count.count else 0
+        
+        if total_items == 0:
+            return "SISTEMA: El carrito está vacío actualmente."
 
-        context = """
-Usa únicamente la información de los productos listados abajo.
-No inventes precios ni productos.
-Si el producto no aparece en la lista, indícalo.
-"""
+        # 2. Traemos solo los últimos 5 para mantener el prompt liviano
+        items = res_count.data[-5:] 
+        
+        context_str = f"SISTEMA - PEDIDO ACTUAL (Mostrando 5 de {total_items} productos):\n"
+        for item in items:
+            context_str += f"- {item['product_name']} | Cant: {item['quantity']} | Subtotal: ${item['price'] * item['quantity']}\n"
+        
+        # 3. LA NOTA CRÍTICA: Aquí es donde le damos el "GPS" al LLM
+        if total_items > 5:
+            context_str += (
+                f"\n⚠️ NOTA: Hay {total_items - 5} productos más en el pedido que no ves acá. "
+                "Si el usuario menciona algo que no está en esta lista, NO digas que no existe; "
+                "simplemente ejecutá la tool de carrito o pedile que toque 'Ver mi pedido' en la web."
+            )
+        
+        return context_str
 
-        if current_products:
-
-            context += "PRODUCTOS RELACIONADOS CON ESTA CONSULTA:\n"
-
-            for p in current_products[:5]:  # Limitar a los primeros 5 productos
-                context += f"""
-Producto: {p['nombre']}
-Marca: {p['marca']}
-Categoría: {p['categoria']}
-Descripción: {p['descripcion']}
-Presentación: {p['presentacion']}
-Precio: {p['precio']} {p['moneda']}
-Stock: {p['stock']}
-"""
-                
-        if previous_products and not current_products:
-
-            context += "\nPRODUCTOS MENCIONADOS PREVIAMENTE:\n"
-            
-            for p in previous_products[:3]:  # Limitar a los primeros 3 productos
-                context += f"""
-Producto: {p['nombre']}
-Marca: {p['marca']}
-Categoría: {p['categoria']}
-"""
-        return context
+    except Exception as e:
+        return f"SISTEMA: Error al sincronizar carrito ({str(e)})"
