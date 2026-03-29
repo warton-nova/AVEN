@@ -22,6 +22,9 @@ def enviar_notificaciones_invisibles(nro_pedido, customer, items, total):
 
     if tg_token and tg_chat_id:
         try:
+            # Extraemos el email (si no existe, ponemos 'N/A')
+            email_cliente = customer.get('email', 'N/A')
+
             linea = "━━━━━━━━━━━━━━━━"
             
             # 1. Construimos el mensaje con los datos que AHORA SÍ recibe la función
@@ -30,6 +33,7 @@ def enviar_notificaciones_invisibles(nro_pedido, customer, items, total):
                 f"{linea}\n"
                 f"👤 *Cliente:* {customer.get('nombre', 'N/A')}\n"
                 f"📞 *Tel:* {customer.get('telefono', 'N/A')}\n"
+                f"📧 *Email:* {email_cliente}\n"
                 f"📍 *Loc:* {customer.get('localidad', 'N/A')}\n\n"
                 f"🛒 *DETALLE DEL PEDIDO:*\n"
             )
@@ -141,6 +145,7 @@ async def confirm_order(background_tasks: BackgroundTasks, payload: dict = Body(
             "user_id": user_id,
             "customer_name": cliente_nombre,
             "customer_phone": customer.get('telefono'),
+            "customer_email": customer.get('email'),
             "address": customer.get('localidad'),
             "items": items_for_history,
             "total": total_pedido,
@@ -150,10 +155,6 @@ async def confirm_order(background_tasks: BackgroundTasks, payload: dict = Body(
 
         # 🔥 5. DISPARAR NOTIFICACIONES (CORREGIDO)
         # IMPORTANTE: NO llamar a la función directo, usar background_tasks
-        print("🕒 [PASO 8] Programando notificaciones en segundo plano...", flush=True)
-        
-        # 🔥 5. DISPARAR NOTIFICACIONES
-        # Pasamos el nro_pedido, el objeto customer, la lista de productos y el total
         print("🕒 [PASO 8] Programando notificaciones en segundo plano...", flush=True)
         
         background_tasks.add_task(
