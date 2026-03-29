@@ -29,7 +29,8 @@ def enviar_notificaciones_invisibles(nro_pedido, customer, items, total):
             
             # 1. Construimos el mensaje con los datos que AHORA SÍ recibe la función
             tg_text = (
-                f"📦 *NUEVO PEDIDO #ORD-{nro_pedido}*\n"
+                f"🦷 *NUEVO PEDIDO: OLB DENTAL*\n"
+                f"📦 *#ORD-{nro_pedido}*\n"
                 f"{linea}\n"
                 f"👤 *Cliente:* {customer.get('nombre', 'N/A')}\n"
                 f"📞 *Tel:* {customer.get('telefono', 'N/A')}\n"
@@ -160,7 +161,7 @@ async def confirm_order(background_tasks: BackgroundTasks, payload: dict = Body(
         background_tasks.add_task(
             enviar_notificaciones_invisibles, 
             nro_pedido,         # 1er parámetro
-            customer,           # 2do parámetro (diccionario con nombre, tel, localidad)
+            customer,           # 2do parámetro (diccionario con nombre, tel, mail, localidad)
             items_for_history,  # 3er parámetro (lista de productos con name, qty, subtotal)
             total_pedido        # 4to parámetro (el monto final)
         )
