@@ -58,11 +58,12 @@ async function sendChat() {
             // 1. Actualizamos la variable en memoria
             userId = data.user_id;
             // 2. Lo persistimos para que no se pierda al recargar
-            localStorage.setItem('user_id', data.user_id);
+            localStorage.setItem("osvi_user_id", userId);
         }
 
         if (data.response) {
             showMessage(data.response, 'bot');
+            // IMPORTANTE: Asegurarnos que data traiga los productos para renderizar
             handleAction(data, "chat_update");
         }
     } catch (err) {
