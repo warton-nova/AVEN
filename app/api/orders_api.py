@@ -95,6 +95,7 @@ def enviar_notificaciones_invisibles(nro_pedido, customer, items, total):
 
 @router.post("/confirm_order")
 async def confirm_order(background_tasks: BackgroundTasks, payload: dict = Body(...)):
+    print(f"--- 🔔 Iniciando router confirm_order")
     print("🔥 [PASO 1] Recibí el pedido en el Backend", flush=True)
     
     user_id = payload.get("user_id")

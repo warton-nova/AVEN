@@ -7,7 +7,7 @@ from app.core.llm_client import LLMClient
 from app.core.prompt_loader import PromptLoader 
 from database import supabase
 from app.services.nlp.context_builder import get_optimized_context
-from app.api.orders_api import enviar_notificaciones_invisibles # Importamos tu función existente
+from app.api.orders_api import enviar_notificaciones_invisibles
 
 llm_instance = LLMClient()
 prompt_loader = PromptLoader()
@@ -26,6 +26,7 @@ def buscar_productos_supabase(query: str):
     """
 
     try:
+        print(f"Iniciando tool buscar_productos_supabase")
         # Limpieza básica y separación por espacios
         keywords = [k.strip() for k in query.split() if len(k) > 2]
         
@@ -60,6 +61,7 @@ def gestionar_carrito_supabase(nombre_producto: str, accion: str, user_id: str, 
     """
 
     try:
+        print(f"Iniciando tool gestionar_carrito_supabase: {user_id}")
         # 1. Búsqueda de identidad del producto
         res_p = supabase.table("products").select("nombre, precio").ilike("nombre", f"%{nombre_producto}%").limit(1).execute()
         
@@ -110,6 +112,7 @@ def gestionar_carrito_supabase(nombre_producto: str, accion: str, user_id: str, 
 def ver_carrito_completo(user_id: str):
     """Muestra la lista total de productos en el carrito del usuario."""
     try:
+        print(f"Iniciando tool ver_carrito_completo: {user_id}")
         res = supabase.table("cart_items").select("*").eq("user_id", user_id).execute()
         
         if not res.data:
@@ -122,7 +125,7 @@ def ver_carrito_completo(user_id: str):
             total_gral += subtotal
             lista_txt += f"{i}. {item['product_name']} | Cant: {item['quantity']} | Precio: ${item['price']} | Subtotal: ${subtotal}\n"
         
-        lista_txt += f"\nTOTAL ESTIMADO: ${total_gral}"
+        lista_txt += f"\nTOTAL PEDIDO: ${total_gral}"
         return lista_txt
         
     except Exception as e:
@@ -143,8 +146,9 @@ def confirmar_pedido_directo(user_id: str, nombre: str, direccion_completa: str,
     - email: Opcional (N/A si no lo tiene).
     """
     try:
+        print(f"Iniciando tool confirmar_pedido_directo: {user_id}")
         # 1. Obtener items del carrito (Igual que en tu router)
-        print(f"1. Obtener items del carrito: {user_id}")
+        print(f"1. Obtener items del carrito")
         res_cart = supabase.table("cart_items").select("*").eq("user_id", user_id).execute()
         items_actuales = res_cart.data
         
@@ -279,6 +283,10 @@ def tool_node(state):
             elif t_name == "ver_carrito_completo":
                 t_args["user_id"] = user_id_real
                 data = ver_carrito_completo.invoke(t_args)
+
+            elif t_name == "confirmar_pedido_directo":
+                t_args["user_id"] = user_id_real # Inyectamos el ID real por seguridad
+                data = confirmar_pedido_directo.invoke(t_args)
             
             else:
                 data = f"Error: La herramienta '{t_name}' no existe en mi sistema."
