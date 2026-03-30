@@ -164,26 +164,45 @@ def llm_node(state):
 
 def tool_node(state):
     last_message = state["messages"][-1]
-    # Recuperamos el ID real que viene desde el State (inyectado en chat_api)
     user_id_real = state.get("user_id", "u_error_fatal")
-    
     results = []
 
     for tool_call in last_message.tool_calls:
         t_name = tool_call["name"]
         t_args = tool_call["args"].copy()
         
-        # EL TRUCO PRO: Limpiamos y re-inyectamos según la herramienta
-        # FIX DE SEGURIDAD: Pisamos cualquier valor que Osvi haya inventado con el ID real
-        if t_name == "buscar_productos_supabase":
-            # Si Osvi mandó user_id por error, lo borramos antes de ejecutar
-            t_args.pop("user_id", None)
-            data = buscar_productos_supabase.invoke(t_args)
-        elif t_name == "gestionar_carrito_supabase":
-            # Forzamos el ID real del sistema, ignorando lo que Osvi crea
-            t_args["user_id"] = user_id_real
-            print(f"🛠️ Tool Ejecutada: {t_name} para el usuario {user_id_real}")
-            data = gestionar_carrito_supabase.invoke(t_args)
+        # 1. INICIALIZACIÓN CRÍTICA: data siempre tiene que tener un valor
+        data = "" 
+
+        try:
+            if t_name == "gestionar_carrito_supabase":
+                t_args["user_id"] = user_id_real
+                data = gestionar_carrito_supabase.invoke(t_args)
+            
+            elif t_name == "buscar_productos_supabase":
+                # Limpieza proactiva: si Osvi mandó basura, la sacamos
+                t_args.pop("user_id", None)
+                # Si se olvidó la query pero mandó el nombre por otro lado, lo rescatamos
+                if "query" not in t_args:
+                    t_args["query"] = t_args.get("nombre_producto", "productos dentales")
+                
+                data = buscar_productos_supabase.invoke(t_args)
+            
+            elif t_name == "ver_carrito_completo":
+                t_args["user_id"] = user_id_real
+                data = ver_carrito_completo.invoke(t_args)
+            
+            else:
+                data = f"Error: La herramienta '{t_name}' no existe en mi sistema."
+
+        except Exception as e:
+            # Si algo falla adentro de la ejecución, capturamos el error
+            data = f"Error técnico al ejecutar {t_name}: {str(e)}"
+            print(f"❌ Error en la ejecución de la tool {t_name}: {e}")
+
+        # 2. SEGURO DE VIDA: Si por alguna razón mística data sigue vacío, le ponemos un fallback
+        if not data:
+            data = "La operación se realizó pero no devolvió una respuesta confirmada."
 
         results.append(ToolMessage(tool_call_id=tool_call["id"], content=str(data)))
     
