@@ -144,6 +144,7 @@ def confirmar_pedido_directo(user_id: str, nombre: str, direccion_completa: str,
     """
     try:
         # 1. Obtener items del carrito (Igual que en tu router)
+        print(f"1. Obtener items del carrito: {user_id}")
         res_cart = supabase.table("cart_items").select("*").eq("user_id", user_id).execute()
         items_actuales = res_cart.data
         
@@ -151,6 +152,7 @@ def confirmar_pedido_directo(user_id: str, nombre: str, direccion_completa: str,
             return "Che, el carrito está vacío. No hay nada que confirmar."
 
         # 2. Procesar Totales y Estructura (Tu lógica de orders_api)
+        print(f"2. Procesar Totale y Estructura")
         items_for_history = []
         total_pedido = 0
         for item in items_actuales:
@@ -161,10 +163,12 @@ def confirmar_pedido_directo(user_id: str, nombre: str, direccion_completa: str,
             items_for_history.append({"name": item.get("product_name"), "price": price, "qty": qty, "subtotal": sub})
 
         # 3. Generar Nro de Pedido (Usando tu lógica)
+        print(f"3. Generar Nro de Pedido")
         ahora = datetime.datetime.now()
         nro_pedido = f"{ahora.day}{ahora.minute}{user_id[-3:].upper()}"
 
         # 4. Registrar en Supabase (Tabla 'pedidos')
+        print(f"4. Registrar en Supabase")
         customer_data = {
             "nombre": nombre,
             "telefono": telefono,
@@ -187,9 +191,11 @@ def confirmar_pedido_directo(user_id: str, nombre: str, direccion_completa: str,
         # 5. Notificaciones (Aquí las lanzamos directo o con un hilo simple)
         # Nota: En la Tool no tenemos BackgroundTasks de FastAPI fácil, 
         # pero podemos llamarla directo ya que es el final del flujo del chat.
+        print(f"5. Notificaciones: {nro_pedido}")
         enviar_notificaciones_invisibles(nro_pedido, customer_data, items_for_history, total_pedido)
 
         # 6. Limpiar carrito
+        print(f"6. Limpiar carrito")
         supabase.table("cart_items").delete().eq("user_id", user_id).execute()
 
         return f"¡Listo el pollo! Pedido #ORD-{nro_pedido} confirmado por ${total_pedido:,.2f}. Ya le mandé el ticket al depósito y te van a contactar para el envío a {localidad}. ¡Gracias por la compra!"
