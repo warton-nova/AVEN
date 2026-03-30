@@ -70,6 +70,7 @@ else:
 # --- 6. INICIO DEL SERVIDOR ---
 print("\n--- ✅ MOTOR LANGGRAPH INICIALIZADO: [VERSIÓN ASÍNCRONA 5.1] ---")
 print("--- 🚀 Servidor listo para recibir mensajes ---\n")
+print("--- ⚠️ DEBUG 4 ---\n")
 
 if __name__ == "__main__":
     # Ejecutamos Uvicorn (Render usará el comando de su dashboard, esto es para local)

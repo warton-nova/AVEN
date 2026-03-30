@@ -26,7 +26,7 @@ def buscar_productos_supabase(query: str):
     """
 
     try:
-        print(f"Iniciando tool buscar_productos_supabase")
+        print(f"Iniciando tool buscar_productos_supabase", flush=True)
         # Limpieza básica y separación por espacios
         keywords = [k.strip() for k in query.split() if len(k) > 2]
         
@@ -61,7 +61,7 @@ def gestionar_carrito_supabase(nombre_producto: str, accion: str, user_id: str, 
     """
 
     try:
-        print(f"Iniciando tool gestionar_carrito_supabase: {user_id}")
+        print(f"Iniciando tool gestionar_carrito_supabase: {user_id}", flush=True)
         # 1. Búsqueda de identidad del producto
         res_p = supabase.table("products").select("nombre, precio").ilike("nombre", f"%{nombre_producto}%").limit(1).execute()
         
@@ -112,7 +112,7 @@ def gestionar_carrito_supabase(nombre_producto: str, accion: str, user_id: str, 
 def ver_carrito_completo(user_id: str):
     """Muestra la lista total de productos en el carrito del usuario."""
     try:
-        print(f"Iniciando tool ver_carrito_completo: {user_id}")
+        print(f"Iniciando tool ver_carrito_completo: {user_id}", flush=True)
         res = supabase.table("cart_items").select("*").eq("user_id", user_id).execute()
         
         if not res.data:
@@ -146,7 +146,7 @@ def confirmar_pedido_directo(user_id: str, nombre: str, direccion_completa: str,
     - email: Opcional (N/A si no lo tiene).
     """
     try:
-        print(f"Iniciando tool confirmar_pedido_directo: {user_id}")
+        print(f"Iniciando tool confirmar_pedido_directo: {user_id}", flush=True)
         # 1. Obtener items del carrito (Igual que en tu router)
         print(f"1. Obtener items del carrito")
         res_cart = supabase.table("cart_items").select("*").eq("user_id", user_id).execute()
@@ -156,7 +156,7 @@ def confirmar_pedido_directo(user_id: str, nombre: str, direccion_completa: str,
             return "Che, el carrito está vacío. No hay nada que confirmar."
 
         # 2. Procesar Totales y Estructura (Tu lógica de orders_api)
-        print(f"2. Procesar Totale y Estructura")
+        print(f"2. Procesar Totale y Estructura", flush=True)
         items_for_history = []
         total_pedido = 0
         for item in items_actuales:
@@ -167,7 +167,7 @@ def confirmar_pedido_directo(user_id: str, nombre: str, direccion_completa: str,
             items_for_history.append({"name": item.get("product_name"), "price": price, "qty": qty, "subtotal": sub})
 
         # 3. Generar Nro de Pedido (Usando tu lógica)
-        print(f"3. Generar Nro de Pedido")
+        print(f"3. Generar Nro de Pedido", flush=True)
         ahora = datetime.datetime.now()
         nro_pedido = f"{ahora.day}{ahora.minute}{user_id[-3:].upper()}"
 
@@ -195,7 +195,7 @@ def confirmar_pedido_directo(user_id: str, nombre: str, direccion_completa: str,
         # 5. Notificaciones (Aquí las lanzamos directo o con un hilo simple)
         # Nota: En la Tool no tenemos BackgroundTasks de FastAPI fácil, 
         # pero podemos llamarla directo ya que es el final del flujo del chat.
-        print(f"5. Notificaciones: {nro_pedido}")
+        print(f"5. Notificaciones: {nro_pedido}", flush=True)
         enviar_notificaciones_invisibles(nro_pedido, customer_data, items_for_history, total_pedido)
 
         # 6. Limpiar carrito
@@ -205,7 +205,7 @@ def confirmar_pedido_directo(user_id: str, nombre: str, direccion_completa: str,
         return f"¡Listo el pollo! Pedido #ORD-{nro_pedido} confirmado por ${total_pedido:,.2f}. Ya le mandé el ticket al depósito y te van a contactar para el envío a {direccion_completa}. ¡Gracias por la compra!"
 
     except Exception as e:
-        print(f"Error en confirmar_pedido_directo: {e}")
+        print(f"Error en confirmar_pedido_directo: {e}", flush=True)
         return f"Hubo un problema al registrar tu pedido: {str(e)}"
 
 
@@ -286,6 +286,7 @@ def tool_node(state):
 
             elif t_name == "confirmar_pedido_directo":
                 t_args["user_id"] = user_id_real # Inyectamos el ID real por seguridad
+                print(">>> DISPARANDO TOOL DE CIERRE REAL confirmar_pedido_directo", flush=True)
                 data = confirmar_pedido_directo.invoke(t_args)
             
             else:
