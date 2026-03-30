@@ -68,7 +68,7 @@ else:
     print("--- ⚠️ Advertencia: No se encontró la carpeta 'web' ---")
 
 # --- 6. INICIO DEL SERVIDOR ---
-print("\n--- ✅ MOTOR LANGGRAPH INICIALIZADO: [VERSIÓN ASÍNCRONA] ---")
+print("\n--- ✅ MOTOR LANGGRAPH INICIALIZADO: [VERSIÓN ASÍNCRONA 5.1] ---")
 print("--- 🚀 Servidor listo para recibir mensajes ---\n")
 
 if __name__ == "__main__":

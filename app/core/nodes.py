@@ -202,7 +202,7 @@ def confirmar_pedido_directo(user_id: str, nombre: str, direccion_completa: str,
         print(f"6. Limpiar carrito")
         supabase.table("cart_items").delete().eq("user_id", user_id).execute()
 
-        return f"¡Listo el pollo! Pedido #ORD-{nro_pedido} confirmado por ${total_pedido:,.2f}. Ya le mandé el ticket al depósito y te van a contactar para el envío a {localidad}. ¡Gracias por la compra!"
+        return f"¡Listo el pollo! Pedido #ORD-{nro_pedido} confirmado por ${total_pedido:,.2f}. Ya le mandé el ticket al depósito y te van a contactar para el envío a {direccion_completa}. ¡Gracias por la compra!"
 
     except Exception as e:
         print(f"Error en confirmar_pedido_directo: {e}")
