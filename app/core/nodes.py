@@ -291,7 +291,12 @@ def tool_node(state):
                 # 2. Lógica de validación (OR para priorizar Front sobre Chat)
                 nombre = customer.get("nombre") or t_args.get("nombre")
                 telefono = customer.get("telefono") or t_args.get("telefono")
-                localidad = customer.get("localidad") or t_args.get("localidad")
+                localidad = (
+                    customer.get("localidad") or 
+                    t_args.get("direccion_completa") or 
+                    t_args.get("direccion") or 
+                    t_args.get("localidad")
+                )
 
                 if not all([nombre, telefono, localidad]):
                     data = "Error: Faltan datos (Nombre, Teléfono o Localidad). Pídeselos al usuario."
