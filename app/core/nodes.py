@@ -135,7 +135,7 @@ def ver_carrito_completo(user_id: str):
 
 # --- 1.4 CONFIRMAR PEDIDO DIRECTO ---
 @tool
-def confirmar_pedido_directo(user_id: str, nombre: str, direccion_completa: str, telefono: str, email: str = "N/A"):
+def confirmar_pedido_directo(user_id: str, user_id_nuevo: str, nombre: str, direccion_completa: str, telefono: str, email: str = "N/A"):
     """
     Registra el pedido en la base de datos 'pedidos', limpia el carrito y dispara 
     las notificaciones a la tienda. Úsala cuando el usuario confirme el cierre.
@@ -182,7 +182,7 @@ def confirmar_pedido_directo(user_id: str, nombre: str, direccion_completa: str,
         
         supabase.table("pedidos").insert({
             "nro_pedido": nro_pedido,
-            "user_id": user_id,
+            "user_id": user_id_nuevo,
             "customer_name": nombre,
             "customer_phone": telefono,
             "customer_email": email,
@@ -260,6 +260,7 @@ def tool_node(state):
     results = []
 
     for tool_call in last_message.tool_calls:
+        print(f"Inicia tool_call en nodes.py...", flush=True)
         t_name = tool_call["name"]
         t_args = tool_call["args"].copy()
         
@@ -269,6 +270,7 @@ def tool_node(state):
         try:
             if t_name == "gestionar_carrito_supabase":
                 t_args["user_id"] = user_id_real
+                print(f"⚙️ Invoca gestionar_carrito_supabase: {user_id_real}", flush=True)
                 data = gestionar_carrito_supabase.invoke(t_args)
             
             elif t_name == "buscar_productos_supabase":
@@ -277,11 +279,12 @@ def tool_node(state):
                 # Si se olvidó la query pero mandó el nombre por otro lado, lo rescatamos
                 if "query" not in t_args:
                     t_args["query"] = t_args.get("nombre_producto", "productos dentales")
-                
+                print(f"⚙️ Invoca buscar_productos_supabase", flush=True)
                 data = buscar_productos_supabase.invoke(t_args)
             
             elif t_name == "ver_carrito_completo":
                 t_args["user_id"] = user_id_real
+                print(f"⚙️ Invoca ver_carrito_completo: {user_id_real}", flush=True)
                 data = ver_carrito_completo.invoke(t_args)
 
             elif t_name == "confirmar_pedido_directo":
@@ -311,9 +314,11 @@ def tool_node(state):
                         "telefono": telefono,
                         "direccion_completa": localidad
                     })
+                    print(f"⚙️ Invoca confirmar_pedido_directo: {user_id_real}, {user_id_nuevo}", flush=True)
                     data = confirmar_pedido_directo.invoke(t_args)
             
             else:
+                print(f"❌ Error: La herramienta '{t_name}' no existe en mi sistema.")
                 data = f"Error: La herramienta '{t_name}' no existe en mi sistema."
 
         except Exception as e:
