@@ -146,7 +146,7 @@ def confirmar_pedido_directo(user_id: str, user_id_nuevo: str, nombre: str, dire
     - email: Opcional (N/A si no lo tiene).
     """
     try:
-        print(f"Iniciando tool confirmar_pedido_directo: {user_id}", flush=True)
+        print(f"Iniciando tool confirmar_pedido_directo: {user_id}, {user_id_nuevo}", flush=True)
         # 1. Obtener items del carrito (Igual que en tu router)
         print(f"1. Obtener items del carrito")
         res_cart = supabase.table("cart_items").select("*").eq("user_id", user_id).execute()
@@ -172,7 +172,7 @@ def confirmar_pedido_directo(user_id: str, user_id_nuevo: str, nombre: str, dire
         nro_pedido = f"{ahora.day}{ahora.minute}{user_id[-3:].upper()}"
 
         # 4. Registrar en Supabase (Tabla 'pedidos')
-        print(f"4. Registrar en Supabase: {user_id}", flush=True)
+        print(f"4. Registrar en Supabase: {user_id_nuevo}", flush=True)
         customer_data = {
             "nombre": nombre,
             "telefono": telefono,
@@ -316,6 +316,14 @@ def tool_node(state):
                     })
                     print(f"⚙️ Invoca confirmar_pedido_directo: {user_id_real}, {user_id_nuevo}", flush=True)
                     data = confirmar_pedido_directo.invoke(t_args)
+
+                    # === PASO EXTRA PARA EL FRONT ===
+                    # Si llegamos acá, es porque Supabase no dio error.
+                    # Retornamos el mensaje Y el nuevo user_id para que el Front lo guarde
+                    return {
+                        "messages": [ToolMessage(tool_call_id=tool_call["id"], content=str(data))],
+                        "user_id": user_id_nuevo  # <--- Esto actualiza el State de LangGraph
+                    }
             
             else:
                 print(f"❌ Error: La herramienta '{t_name}' no existe en mi sistema.")

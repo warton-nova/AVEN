@@ -44,9 +44,23 @@ async function sendChat() {
         const response = await fetch("/chat", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
+            // Enviamos el userId actual (el que puede ser u_anon...)
             body: JSON.stringify({ user_id: userId, message: text, customer_data: customerData })
+            
         });
+
         const data = await response.json();
+
+        // === LÓGICA DE MIGRACIÓN DE IDENTIDAD ===
+        // Si el backend nos manda un user_id nuevo, lo actualizamos en caliente
+        if (data.user_id && data.user_id !== userId) {
+            console.log(`🔄 Migrando identidad local: ${userId} -> ${data.user_id}`);
+            // 1. Actualizamos la variable en memoria
+            userId = data.user_id;
+            // 2. Lo persistimos para que no se pierda al recargar
+            localStorage.setItem('user_id', data.user_id);
+        }
+
         if (data.response) {
             showMessage(data.response, 'bot');
             handleAction(data, "chat_update");
