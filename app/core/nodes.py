@@ -1,18 +1,21 @@
 import re
 import os
+import datetime
 from langchain_core.messages import SystemMessage, ToolMessage
 from langchain_core.tools import tool
 from app.core.llm_client import LLMClient 
 from app.core.prompt_loader import PromptLoader 
 from database import supabase
 from app.services.nlp.context_builder import get_optimized_context
+from app.api.orders_api import enviar_notificaciones_invisibles # Importamos tu función existente
 
 llm_instance = LLMClient()
 prompt_loader = PromptLoader()
 
 
-# --- 1. HERRAMIENTAS (TOOLS) ---
+# === 1. HERRAMIENTAS (TOOLS) ===
 
+# --- 1.1 BUSCAR PRODUCTOS SUPABASE ---
 @tool
 def buscar_productos_supabase(query: str):
     """
@@ -44,6 +47,7 @@ def buscar_productos_supabase(query: str):
         return f"Error en búsqueda: {str(e)}"
 
 
+# --- 1.2 GESTIONAR CARRITO SUPABASE ---
 @tool
 def gestionar_carrito_supabase(nombre_producto: str, accion: str, user_id: str, cantidad: int = 1):
     """
@@ -100,6 +104,8 @@ def gestionar_carrito_supabase(nombre_producto: str, accion: str, user_id: str, 
         return f"Error técnico: {str(e)}"
 
 
+
+# --- 1.3 VER CARRITO COMPLETO ---
 @tool
 def ver_carrito_completo(user_id: str):
     """Muestra la lista total de productos en el carrito del usuario."""
@@ -123,11 +129,82 @@ def ver_carrito_completo(user_id: str):
         return f"Error al recuperar el detalle: {str(e)}"
 
 
-tools_list = [buscar_productos_supabase, gestionar_carrito_supabase, ver_carrito_completo]
+
+# --- 1.4 CONFIRMAR PEDIDO DIRECTO ---
+@tool
+def confirmar_pedido_directo(user_id: str, nombre: str, localidad: str, telefono: str, email: str = "N/A"):
+    """
+    Registra el pedido en la base de datos 'pedidos', limpia el carrito y dispara 
+    las notificaciones a la tienda. Úsala cuando el usuario confirme el cierre.
+    """
+    try:
+        # 1. Obtener items del carrito (Igual que en tu router)
+        res_cart = supabase.table("cart_items").select("*").eq("user_id", user_id).execute()
+        items_actuales = res_cart.data
+        
+        if not items_actuales:
+            return "Che, el carrito está vacío. No hay nada que confirmar."
+
+        # 2. Procesar Totales y Estructura (Tu lógica de orders_api)
+        items_for_history = []
+        total_pedido = 0
+        for item in items_actuales:
+            price = float(item.get("price") or 0)
+            qty = int(item.get("quantity") or 1)
+            sub = price * qty
+            total_pedido += sub
+            items_for_history.append({"name": item.get("product_name"), "price": price, "qty": qty, "subtotal": sub})
+
+        # 3. Generar Nro de Pedido (Usando tu lógica)
+        ahora = datetime.datetime.now()
+        nro_pedido = f"{ahora.day}{ahora.minute}{user_id[-3:].upper()}"
+
+        # 4. Registrar en Supabase (Tabla 'pedidos')
+        customer_data = {
+            "nombre": nombre,
+            "telefono": telefono,
+            "email": email,
+            "localidad": localidad
+        }
+        
+        supabase.table("pedidos").insert({
+            "nro_pedido": nro_pedido,
+            "user_id": user_id,
+            "customer_name": nombre,
+            "customer_phone": telefono,
+            "customer_email": email,
+            "address": localidad,
+            "items": items_for_history,
+            "total": total_pedido,
+            "status": "PENDIENTE_PAGO"
+        }).execute()
+
+        # 5. Notificaciones (Aquí las lanzamos directo o con un hilo simple)
+        # Nota: En la Tool no tenemos BackgroundTasks de FastAPI fácil, 
+        # pero podemos llamarla directo ya que es el final del flujo del chat.
+        enviar_notificaciones_invisibles(nro_pedido, customer_data, items_for_history, total_pedido)
+
+        # 6. Limpiar carrito
+        supabase.table("cart_items").delete().eq("user_id", user_id).execute()
+
+        return f"¡Listo el pollo! Pedido #ORD-{nro_pedido} confirmado por ${total_pedido:,.2f}. Ya le mandé el ticket al depósito y te van a contactar para el envío a {localidad}. ¡Gracias por la compra!"
+
+    except Exception as e:
+        print(f"Error en confirmar_pedido_directo: {e}")
+        return f"Hubo un problema al registrar tu pedido: {str(e)}"
+
+
+# === LISTA DE HERRAMIENTAS (TOOLS) ===
+tools_list = [
+    buscar_productos_supabase, 
+    gestionar_carrito_supabase, 
+    ver_carrito_completo, 
+    confirmar_pedido_directo
+]
 
 
 
-# --- 2. NODO DEL AGENTE (Cerebro) ---
+# === 2. NODO DEL AGENTE (Cerebro) ===
 
 def llm_node(state):
     # 1. Carga de prompts base
@@ -160,7 +237,7 @@ def llm_node(state):
 
 
 
-# --- 3. NODO DE HERRAMIENTAS (El "Soldador" de datos) ---
+# === 3. NODO DE HERRAMIENTAS (El "Soldador" de datos) ===
 
 def tool_node(state):
     last_message = state["messages"][-1]

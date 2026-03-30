@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 import urllib.parse
 from collections import Counter
+from typing import Optional, Union, List, Any
 
 # Importaciones de LangChain/LangGraph
 from langchain_core.messages import AIMessage
@@ -18,8 +19,10 @@ class ChatRequest(BaseModel):
     user_id: str
     message: str
     customer_data: dict = None
+    channel: Optional[str] = "web" # 1. Agregado: para recibir el origen
 
-# --- FUNCIÓN AUXILIAR: GENERAR LINK WHATSAPP ---
+
+# --- FUNCIÓN AUXILIAR: GENERAR LINK WHATSAPP --- (no lo estoy usando ahora)
 def generar_link_pedido(productos_detalle: list, customer: dict = None) -> str:
     if not productos_detalle:
         return "" 
@@ -38,6 +41,8 @@ def generar_link_pedido(productos_detalle: list, customer: dict = None) -> str:
     texto = f"¡Hola Osvaldo! Este es mi pedido para OLB Dental:\n\n" + "\n".join(lineas) + f"\n\n*TOTAL: ${total:,.2f}*" + datos_cliente
     return f"https://wa.me/5493513590425?text={urllib.parse.quote(texto)}"
 
+
+
 # --- RUTA 1: CHAT PRINCIPAL ---
 @router.post("/chat")
 async def chat(req: ChatRequest):
@@ -55,19 +60,21 @@ async def chat(req: ChatRequest):
                 for p in productos_detalle
             ])
 
-            # Construimos el mensaje de sistema con TODO el detalle
+            # Construimos el mensaje de sistema incluyendo el CANAL
             info_contexto = (
                 f"SISTEMA: El pedido actual en la base de datos es:\n"
                 f"{resumen_pedidos_osvi}\n"
                 f"TOTAL ACUMULADO: ${total_final:,.2f}\n"
-                f"ID Usuario: {req.user_id}"
+                f"ID Usuario: {req.user_id}\n"
+                f"CANAL ACTUAL: {req.channel.upper()}"
             )
 
-            # Actualizamos el estado de Osvi
+            # Actualizamos el estado de Osvi incluyendo el canal
             await app_bot.aupdate_state(config, {
                 "cart": nombres_carrito,
                 "total_price": total_final,
                 "user_id": req.user_id,
+                "channel": req.channel,
                 "messages": [{"role": "system", "content": info_contexto}]
             }, as_node="agent")
 
@@ -77,7 +84,8 @@ async def chat(req: ChatRequest):
             # PASO CLAVE: Pasamos el user_id en el input inicial para los nodos
             inputs = {
                 "messages": [{"role": "user", "content": req.message}],
-                "user_id": req.user_id  # <--- SE AGREGA AQUÍ
+                "user_id": req.user_id,
+                "channel": req.channel
             }
 
             async for output in app_bot.astream(inputs, config=config):
@@ -92,7 +100,7 @@ async def chat(req: ChatRequest):
 
             # 4. Construimos la acción para el Frontend
             action = {"type": "none", "products": [], "total": 0}
-            if nombres_carrito:
+            if nombres_carrito and req.channel == "web": 
                 action = {
                     "type": "open_whatsapp",
                     "url": generar_link_pedido(productos_detalle, req.customer_data),

@@ -6,8 +6,11 @@ class AgentState(TypedDict):
     # Usamos Annotated con add_messages para que LangGraph maneje el historial solo.
     messages: Annotated[List[Union[dict, any]], add_messages]
 
-    # --- NUEVO: IDENTIDAD TÉCNICA (VITAL PARA SYNC) ---
+    # --- IDENTIDAD TÉCNICA (VITAL PARA SYNC) ---
     user_id: str                     # El ID técnico u_177... que viene del Frontend
+
+    # --- CANAL DE ORIGEN ---
+    channel: str                     # Valores posibles: "web" o "telegram"
 
     # 2. Información de Negocio (Estado del motor de búsqueda)
     intent: str                      # Ejemplo: "search", "add_to_cart", "greet"
