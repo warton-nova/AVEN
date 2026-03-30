@@ -304,7 +304,7 @@ def tool_node(state):
                         "user_id_nuevo": user_id_nuevo,
                         "nombre": nombre,
                         "telefono": telefono,
-                        "localidad": localidad
+                        "direccion_completa": localidad
                     })
                     data = confirmar_pedido_directo.invoke(t_args)
             
