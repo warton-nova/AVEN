@@ -285,9 +285,28 @@ def tool_node(state):
                 data = ver_carrito_completo.invoke(t_args)
 
             elif t_name == "confirmar_pedido_directo":
-                t_args["user_id"] = user_id_real # Inyectamos el ID real por seguridad
-                print(">>> DISPARANDO TOOL DE CIERRE REAL confirmar_pedido_directo", flush=True)
-                data = confirmar_pedido_directo.invoke(t_args)
+                # 1. Recuperamos datos del estado
+                customer = state.get("customer_info", {})
+                
+                # 2. Lógica de validación (OR para priorizar Front sobre Chat)
+                nombre = customer.get("nombre") or t_args.get("nombre")
+                telefono = customer.get("telefono") or t_args.get("telefono")
+                localidad = customer.get("localidad") or t_args.get("localidad")
+
+                if not all([nombre, telefono, localidad]):
+                    data = "Error: Faltan datos (Nombre, Teléfono o Localidad). Pídeselos al usuario."
+                else:
+                    # Lógica de migración de ID
+                    user_id_nuevo = f"cel_{telefono}" if user_id_real.startswith("u_") else user_id_real
+                    
+                    t_args.update({
+                        "user_id": user_id_real,
+                        "user_id_nuevo": user_id_nuevo,
+                        "nombre": nombre,
+                        "telefono": telefono,
+                        "localidad": localidad
+                    })
+                    data = confirmar_pedido_directo.invoke(t_args)
             
             else:
                 data = f"Error: La herramienta '{t_name}' no existe en mi sistema."
