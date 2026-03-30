@@ -51,6 +51,7 @@ async function sendChat() {
 
         const data = await response.json();
 
+        /*
         // === LÓGICA DE MIGRACIÓN DE IDENTIDAD ===
         // Si el backend nos manda un user_id nuevo, lo actualizamos en caliente
         if (data.user_id && data.user_id !== userId) {
@@ -60,6 +61,7 @@ async function sendChat() {
             // 2. Lo persistimos para que no se pierda al recargar
             localStorage.setItem("osvi_user_id", userId);
         }
+        */
 
         if (data.response) {
             showMessage(data.response, 'bot');
