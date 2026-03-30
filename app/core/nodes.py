@@ -15,7 +15,13 @@ prompt_loader = PromptLoader()
 
 @tool
 def buscar_productos_supabase(query: str):
-    """Busca productos en el catálogo. Soporta múltiples palabras clave."""
+    """
+    Busca productos en el catálogo dental de OLB.
+    ARGUMENTOS:
+    - query: El término de búsqueda (ej: 'Resina Filtek').
+    ⚠️ IMPORTANTE: Esta herramienta NO acepta 'user_id'. Enviar 'user_id' aquí causará un error de sistema.
+    """
+
     try:
         # Limpieza básica y separación por espacios
         keywords = [k.strip() for k in query.split() if len(k) > 2]
@@ -41,10 +47,14 @@ def buscar_productos_supabase(query: str):
 @tool
 def gestionar_carrito_supabase(nombre_producto: str, accion: str, user_id: str, cantidad: int = 1):
     """
-    Gestiona productos en el pedido.
-    accion: 'agregar' (suma cantidad), 'quitar' (resta cantidad), 'eliminar' (borra el item).
-    cantidad: número de unidades a procesar.
+    Registra ventas, cambios o eliminaciones en el pedido del cliente.
+    ARGUMENTOS:
+    - nombre_producto: Nombre exacto del insumo.
+    - accion: 'agregar', 'quitar' o 'eliminar'.
+    - user_id: El ID técnico del usuario (u_...). REQUERIDO para que impacte en la DB.
+    - cantidad: Número de unidades.
     """
+
     try:
         # 1. Búsqueda de identidad del producto
         res_p = supabase.table("products").select("nombre, precio").ilike("nombre", f"%{nombre_producto}%").limit(1).execute()
@@ -158,18 +168,23 @@ def tool_node(state):
     user_id_real = state.get("user_id", "u_error_fatal")
     
     results = []
+
     for tool_call in last_message.tool_calls:
         t_name = tool_call["name"]
         t_args = tool_call["args"].copy()
         
+        # EL TRUCO PRO: Limpiamos y re-inyectamos según la herramienta
         # FIX DE SEGURIDAD: Pisamos cualquier valor que Osvi haya inventado con el ID real
-        if t_name == "gestionar_carrito_supabase":
+        if t_name == "buscar_productos_supabase":
+            # Si Osvi mandó user_id por error, lo borramos antes de ejecutar
+            t_args.pop("user_id", None)
+            data = buscar_productos_supabase.invoke(t_args)
+        elif t_name == "gestionar_carrito_supabase":
+            # Forzamos el ID real del sistema, ignorando lo que Osvi crea
             t_args["user_id"] = user_id_real
             print(f"🛠️ Tool Ejecutada: {t_name} para el usuario {user_id_real}")
             data = gestionar_carrito_supabase.invoke(t_args)
-        else:
-            data = buscar_productos_supabase.invoke(t_args)
-            
+
         results.append(ToolMessage(tool_call_id=tool_call["id"], content=str(data)))
     
     return {"messages": results}
