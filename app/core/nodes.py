@@ -156,7 +156,7 @@ def confirmar_pedido_directo(user_id: str, nombre: str, direccion_completa: str,
             return "Che, el carrito está vacío. No hay nada que confirmar."
 
         # 2. Procesar Totales y Estructura (Tu lógica de orders_api)
-        print(f"2. Procesar Totale y Estructura", flush=True)
+        print(f"2. Procesar Totales y Estructura", flush=True)
         items_for_history = []
         total_pedido = 0
         for item in items_actuales:
@@ -172,7 +172,7 @@ def confirmar_pedido_directo(user_id: str, nombre: str, direccion_completa: str,
         nro_pedido = f"{ahora.day}{ahora.minute}{user_id[-3:].upper()}"
 
         # 4. Registrar en Supabase (Tabla 'pedidos')
-        print(f"4. Registrar en Supabase")
+        print(f"4. Registrar en Supabase: {user_id}", flush=True)
         customer_data = {
             "nombre": nombre,
             "telefono": telefono,
@@ -199,7 +199,7 @@ def confirmar_pedido_directo(user_id: str, nombre: str, direccion_completa: str,
         enviar_notificaciones_invisibles(nro_pedido, customer_data, items_for_history, total_pedido)
 
         # 6. Limpiar carrito
-        print(f"6. Limpiar carrito")
+        print(f"6. Limpiar carrito", flush=True)
         supabase.table("cart_items").delete().eq("user_id", user_id).execute()
 
         return f"¡Listo el pollo! Pedido #ORD-{nro_pedido} confirmado por ${total_pedido:,.2f}. Ya le mandé el ticket al depósito y te van a contactar para el envío a {direccion_completa}. ¡Gracias por la compra!"

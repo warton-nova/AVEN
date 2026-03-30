@@ -8,6 +8,7 @@ class AgentState(TypedDict):
 
     # --- IDENTIDAD TÉCNICA (VITAL PARA SYNC) ---
     user_id: str                     # El ID técnico u_177... que viene del Frontend
+    customer_info: dict              # Informacion del cliente, los 4 Fantasticos
 
     # --- CANAL DE ORIGEN ---
     channel: str                     # Valores posibles: "web" o "telegram"

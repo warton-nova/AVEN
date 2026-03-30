@@ -311,7 +311,17 @@ window.saveCustomerModal = async function() {
     const oldId = userId; 
     const newId = "cel_" + phone;
 
-    // 1. MIGRACIÓN DE IDENTIDAD (Tu lógica actual)
+    // Guardamos el objeto para usarlo en la migración y localmente
+    const tempCustomerData = { 
+        nombre: name, 
+        telefono: phone, 
+        email: email, 
+        localidad: address 
+    };
+
+
+    // 1. MIGRACIÓN DE IDENTIDAD + AVISO A OSVI
+
     try {
         await fetch("/migrate_cart", {
             method: "POST",
@@ -319,26 +329,29 @@ window.saveCustomerModal = async function() {
             body: JSON.stringify({ 
                 old_id: oldId, 
                 new_id: newId, 
-                nro_pedido: nroUnico
+                nro_pedido: nroUnico,
+                customer_data: tempCustomerData // <--- AQUÍ OSVI RECIBE LOS DATOS
             })
         });
         
         userId = newId;
+        // Guarda ese nuevo ID en el almacenamiento local del navegador
         localStorage.setItem("osvi_user_id", userId);
+
+        // Actualizamos la variable global y el localStorage del cliente
+        customerData = tempCustomerData;
+        saveCustomerData();
+        
     } catch (err) {
         console.error("❌ Error migrando identidad:", err);
     }
 
-    // 2. GUARDAR DATOS LOCALMENTE
-    customerData = { nombre: name, telefono: phone, email: email, localidad: address };
-    saveCustomerData();
-    
-    // 3. CAMBIO DE VISTA EN EL MODAL (Paso de A a B)
+    // 2. CAMBIO DE VISTA EN EL MODAL (Paso de A a B)
     // Ocultamos el formulario y mostramos el resumen con el botón "Confirmar"
     document.getElementById('modalFormView').style.display = 'none';
     document.getElementById('modalSummaryView').style.display = 'block';
 
-    // 4. ACTUALIZAR RESUMEN: Llamamos a viewCart para que inyecte la tabla en 'summaryContent'
+    // 3. ACTUALIZAR RESUMEN: Llamamos a viewCart para que inyecte la tabla en 'summaryContent'
     window.viewCart(); 
 };
 

@@ -5,6 +5,7 @@ from collections import Counter
 
 # Importamos el grafo, la base de datos y la memoria
 from app.core.graph_builder import app_workflow, db_path
+from langchain_core.messages import SystemMessage
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from database import supabase 
 
@@ -24,7 +25,8 @@ class EventRequest(BaseModel):
 class MigrateRequest(BaseModel):
     old_id: str
     new_id: str
-    nro_pedido: str  # <--- Nuevo campo para el ID único del pedido
+    nro_pedido: str
+    customer_data: dict = None
 
 
 # --- FUNCIONES DE SOPORTE PARA SUPABASE ---
@@ -129,6 +131,8 @@ async def handle_event(req: EventRequest):
     except Exception as e:
         print(f"❌ Error en event_api: {e}")
         return {"status": "error", "message": str(e)}
+    
+
 
 @router.post("/migrate_cart")
 async def migrate_cart(req: MigrateRequest):
@@ -138,7 +142,7 @@ async def migrate_cart(req: MigrateRequest):
 
         print(f"🚚 Migrando pedido {req.nro_pedido} de {req.old_id} a {req.new_id}...")
 
-        # Actualizamos el user_id Y el nro_pedido al mismo tiempo
+        # 1. ACTUALIZACIÓN EN SUPABASE (Tu lógica de DB)
         res = supabase.table("cart_items")\
             .update({
                 "user_id": req.new_id,
@@ -146,6 +150,26 @@ async def migrate_cart(req: MigrateRequest):
             })\
             .eq("user_id", req.old_id)\
             .execute()
+        
+        # 2. SINCRONIZACIÓN CON OSVI (Memoria del Agente)
+        if req.customer_data:
+            print(f"🧠 Sincronizando datos de cliente con Osvi para ID: {req.new_id}", flush=True)
+
+            # Configuramos el thread_id para que sea el nuevo ID (cel_...)
+            config = {"configurable": {"thread_id": req.new_id}}
+
+            # Le inyectamos los datos directamente al estado del agente
+            # Esto hace que cuando el usuario escriba al /chat, Osvi ya tenga esto en su 'state'
+            await app_workflow.aupdate_state(config, {
+                "user_id": req.new_id,
+                "customer_info": req.customer_data  # Guardamos el objeto completo
+            })
+
+            # OPCIONAL: Inyectar un mensaje de sistema invisible para forzar la conciencia
+            await app_workflow.aupdate_state(config, {
+                "messages": [SystemMessage(content=f"SISTEMA: El usuario se ha identificado. Datos: {req.customer_data}")]
+            })
+
         
         return {
             "status": "success", 
