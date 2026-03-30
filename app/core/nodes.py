@@ -132,10 +132,15 @@ def ver_carrito_completo(user_id: str):
 
 # --- 1.4 CONFIRMAR PEDIDO DIRECTO ---
 @tool
-def confirmar_pedido_directo(user_id: str, nombre: str, localidad: str, telefono: str, email: str = "N/A"):
+def confirmar_pedido_directo(user_id: str, nombre: str, direccion_completa: str, telefono: str, email: str = "N/A"):
     """
     Registra el pedido en la base de datos 'pedidos', limpia el carrito y dispara 
     las notificaciones a la tienda. Úsala cuando el usuario confirme el cierre.
+    Argumentos:
+    - nombre: Nombre del cliente.
+    - direccion_completa: Calle, número y localidad/ciudad.
+    - telefono: Número de contacto.
+    - email: Opcional (N/A si no lo tiene).
     """
     try:
         # 1. Obtener items del carrito (Igual que en tu router)
@@ -164,7 +169,7 @@ def confirmar_pedido_directo(user_id: str, nombre: str, localidad: str, telefono
             "nombre": nombre,
             "telefono": telefono,
             "email": email,
-            "localidad": localidad
+            "localidad": direccion_completa
         }
         
         supabase.table("pedidos").insert({
@@ -173,7 +178,7 @@ def confirmar_pedido_directo(user_id: str, nombre: str, localidad: str, telefono
             "customer_name": nombre,
             "customer_phone": telefono,
             "customer_email": email,
-            "address": localidad,
+            "address": direccion_completa,
             "items": items_for_history,
             "total": total_pedido,
             "status": "PENDIENTE_PAGO"
