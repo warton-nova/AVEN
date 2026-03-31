@@ -81,23 +81,27 @@ async def add_item_to_supabase(user_id: str, product_name: str, quantity: int = 
 
 # --- ENDPOINTS ---
 
-@router.post("/event")
+@router.post("/event")  # Verifica si en tu app.js usas /event o /handle_event
 async def handle_event(req: EventRequest):
     try:
+        # 1. Conexión a la memoria de SQLite (Igual que en migrate_cart)
         async with AsyncSqliteSaver.from_conn_string(db_path) as memory:
+            # COMPILAMOS para tener el objeto vivo (app_bot)
             app_bot = app_workflow.compile(checkpointer=memory)
             config = {"configurable": {"thread_id": req.user_id}}
             
             res_text = ""
             
+            # --- LÓGICA DE EVENTOS ---
             if req.type == "add_to_cart":
                 if req.product_name:
-                    # Pasamos req.quantity (que por defecto es 1)
+                    # Usamos await para la DB de Supabase
                     await add_item_to_supabase(req.user_id, req.product_name, req.quantity)
                     res_text = f"✅ **{req.product_name}** agregado al pedido."
 
             elif req.type == "clear_cart":
-                supabase.table("cart_items").delete().eq("user_id", req.user_id).execute()
+                # ✅ CORRECCIÓN: Agregamos await para borrar en Supabase
+                await supabase.table("cart_items").delete().eq("user_id", req.user_id).execute()
                 res_text = "🗑️ Tu pedido ha sido vaciado completamente."
 
             elif req.type == "view_cart":
@@ -107,10 +111,13 @@ async def handle_event(req: EventRequest):
                 cat = req.category or "esta sección"
                 res_text = f"¡Excelente elección! La sección de **{cat}** tiene productos de alta calidad."
 
-            # Sincronización con Supabase
+            # --- SINCRONIZACIÓN FINAL CON EL AGENTE ---
+            # Traemos el estado real de la DB para dárselo a Osvi
             productos_detalle, total_final, nombres_carrito = await get_cart_from_supabase(req.user_id)
 
             sys_msg = f"(Sistema: Sincronización post-{req.type}. Carrito en DB: {nombres_carrito})"
+            
+            # ✅ CORRECCIÓN: Usamos app_bot (sincrónico, sin 'a' y sin 'await')
             app_bot.update_state(config, {
                 "cart": nombres_carrito,
                 "total_price": total_final,
@@ -129,9 +136,9 @@ async def handle_event(req: EventRequest):
                 }
             }
     except Exception as e:
-        print(f"❌ Error en event_api: {e}")
+        print(f"❌ Error en event_api (handle_event): {e}")
         return {"status": "error", "message": str(e)}
-    
+
 
 
 @router.post("/migrate_cart")
@@ -142,8 +149,8 @@ async def migrate_cart(req: MigrateRequest):
 
         print(f"🚚 Migrando pedido {req.nro_pedido} de {req.old_id} a {req.new_id}...")
 
-        # 1. ACTUALIZACIÓN EN SUPABASE (Tu lógica de DB)
-        res = supabase.table("cart_items")\
+        # 1. ACTUALIZACIÓN EN SUPABASE (Lleva await porque es I/O de red)
+        res = await supabase.table("cart_items")\
             .update({
                 "user_id": req.new_id,
                 "nro_pedido": req.nro_pedido
@@ -155,29 +162,29 @@ async def migrate_cart(req: MigrateRequest):
         if req.customer_data:
             print(f"🧠 Sincronizando datos de cliente con Osvi para ID: {req.new_id}", flush=True)
 
-            # Configuramos el thread_id para que sea el nuevo ID (cel_...)
-            config = {"configurable": {"thread_id": req.new_id}}
+            # Abrimos la conexión a la base de datos de sesiones (SQLite)
+            async with AsyncSqliteSaver.from_conn_string(db_path) as memory:
+                # COMPILAMOS el grafo para obtener la instancia activa (app_bot)
+                app_bot = app_workflow.compile(checkpointer=memory)
+                config = {"configurable": {"thread_id": req.new_id}}
 
-            # Le inyectamos los datos directamente al estado del agente
-            # Esto hace que cuando el usuario escriba al /chat, Osvi ya tenga esto en su 'state'
-            # ✅ CORRECCIÓN: Quitamos 'await' y usamos 'update_state'
-            app_workflow.update_state(config, {
-                "user_id": req.new_id,
-                "customer_info": req.customer_data  # Guardamos el objeto completo
-            })
+                # Inyectamos los datos al estado (SIN await y usando el objeto COMPILADO)
+                app_bot.update_state(config, {
+                    "user_id": req.new_id,
+                    "customer_info": req.customer_data 
+                })
 
-            # OPCIONAL: Inyectar un mensaje de sistema invisible para forzar la conciencia
-            # ✅ CORRECCIÓN: Inyectar mensaje de sistema (también sin await)
-            app_workflow.update_state(config, {
-                "messages": [SystemMessage(content=f"SISTEMA: El usuario se ha identificado. Datos: {req.customer_data}")]
-            })
+                # Mensaje de sistema para que el LLM sepa quién es el usuario (SIN await)
+                app_bot.update_state(config, {
+                    "messages": [SystemMessage(content=f"SISTEMA: El usuario se ha identificado. Datos: {req.customer_data}")]
+                })
 
-        
         return {
             "status": "success", 
             "nro_pedido": req.nro_pedido,
-            "items_actualizados": len(res.data)
+            "items_actualizados": len(res.data) if res and hasattr(res, 'data') else 0
         }
     except Exception as e:
+        # Esto logueará el error real en Render para que no adivinemos más
         print(f"❌ Error en migrate_cart: {e}")
         return {"status": "error", "message": str(e)}
