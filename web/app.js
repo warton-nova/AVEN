@@ -554,6 +554,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     // 2. Sincronización inicial (SIN BUCLES)
     // Solo verificamos el conteo, no disparamos eventos complejos de UI aquí
+    /*
     try {
         const res = await fetch(`/cart_status/${userId}`);
         const data = await res.json();
@@ -569,6 +570,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     } catch (err) { 
         console.error("❌ Error en sync inicial:", err); 
     }
+    */
 
     // 3. Listener del Input
     const input = document.getElementById("messageInput");
