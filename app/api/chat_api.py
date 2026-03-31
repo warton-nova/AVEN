@@ -70,7 +70,7 @@ async def chat(req: ChatRequest):
             )
 
             # Actualizamos el estado de Osvi incluyendo el canal
-            await app_bot.aupdate_state(config, {
+            app_bot.update_state(config, {
                 "cart": nombres_carrito,
                 "total_price": total_final,
                 "user_id": req.user_id,
@@ -136,7 +136,7 @@ async def clear_cart(req: ChatRequest):
             config = {"configurable": {"thread_id": req.user_id}}
             
             # Limpiamos TODO el estado para que Osvi empiece de cero
-            await app_bot.aupdate_state(config, {
+            app_bot.update_state(config, {
                 "cart": [], 
                 "total_price": 0,
                 "user_id": req.user_id,

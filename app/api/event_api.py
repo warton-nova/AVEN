@@ -111,7 +111,7 @@ async def handle_event(req: EventRequest):
             productos_detalle, total_final, nombres_carrito = await get_cart_from_supabase(req.user_id)
 
             sys_msg = f"(Sistema: Sincronización post-{req.type}. Carrito en DB: {nombres_carrito})"
-            await app_bot.aupdate_state(config, {
+            app_bot.update_state(config, {
                 "cart": nombres_carrito,
                 "total_price": total_final,
                 "messages": [{"role": "system", "content": sys_msg}]
@@ -160,13 +160,15 @@ async def migrate_cart(req: MigrateRequest):
 
             # Le inyectamos los datos directamente al estado del agente
             # Esto hace que cuando el usuario escriba al /chat, Osvi ya tenga esto en su 'state'
-            await app_workflow.aupdate_state(config, {
+            # ✅ CORRECCIÓN: Quitamos 'await' y usamos 'update_state'
+            app_workflow.update_state(config, {
                 "user_id": req.new_id,
                 "customer_info": req.customer_data  # Guardamos el objeto completo
             })
 
             # OPCIONAL: Inyectar un mensaje de sistema invisible para forzar la conciencia
-            await app_workflow.aupdate_state(config, {
+            # ✅ CORRECCIÓN: Inyectar mensaje de sistema (también sin await)
+            app_workflow.update_state(config, {
                 "messages": [SystemMessage(content=f"SISTEMA: El usuario se ha identificado. Datos: {req.customer_data}")]
             })
 
