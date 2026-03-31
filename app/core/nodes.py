@@ -260,8 +260,8 @@ def tool_node(state):
     results = []
 
     for tool_call in last_message.tool_calls:
-        print(f"Inicia tool_call en nodes.py...", flush=True)
         t_name = tool_call["name"]
+        print(f"Inicia tool_call en nodes.py: {t_name}", flush=True)
         t_args = tool_call["args"].copy()
         
         # 1. INICIALIZACIÓN CRÍTICA: data siempre tiene que tener un valor
