@@ -150,8 +150,9 @@ async def migrate_cart(req: MigrateRequest):
 
         print(f"🚚 Migrando pedido {req.nro_pedido} de {req.old_id} a {req.new_id}...")
 
-        # 1. ACTUALIZACIÓN EN SUPABASE (Asíncrono)
-        res = await supabase.table("cart_items")\
+        # 1. ACTUALIZACIÓN EN SUPABASE
+        # ✅ CORRECCIÓN: Quitamos el 'await' aquí porque Supabase devuelve APIResponse directo
+        res = supabase.table("cart_items")\
             .update({
                 "user_id": req.new_id,
                 "nro_pedido": req.nro_pedido
@@ -167,13 +168,12 @@ async def migrate_cart(req: MigrateRequest):
                 app_bot = app_workflow.compile(checkpointer=memory)
                 config = {"configurable": {"thread_id": req.new_id}}
 
-                # ✅ CORRECCIÓN: Agregamos await y usamos aupdate_state
+                # Aquí SÍ se mantiene el await porque AsyncSqliteSaver lo requiere
                 await app_bot.aupdate_state(config, {
                     "user_id": req.new_id,
                     "customer_info": req.customer_data 
                 })
 
-                # ✅ CORRECCIÓN: Agregamos await y usamos aupdate_state
                 await app_bot.aupdate_state(config, {
                     "messages": [SystemMessage(content=f"SISTEMA: El usuario se ha identificado. Datos: {req.customer_data}")]
                 })
