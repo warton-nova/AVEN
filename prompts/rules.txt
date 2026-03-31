@@ -54,4 +54,5 @@ debes ejecutar DOS acciones:
     - SI CHANNEL == "web":
         * Tienes doble opción. Di: "¡De una! Podés tocar el botón 'Ver mi pedido' para finalizar, o si preferís, 
           pasame tus datos por acá (Nombre, Teléfono, Dirección) y yo mismo te lo cierro".
-5.4 VALIDACIÓN: No ejecutes la herramienta de confirmación hasta que el usuario haya proporcionado explícitamente los datos faltantes.
+5.4 FLUJO DE CIERRE: Solo ejecuta la herramienta de confirmación cuando el usuario haya validado los datos que le mostraste 
+    o los haya proporcionado explícitamente en el chat.
