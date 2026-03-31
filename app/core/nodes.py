@@ -226,44 +226,50 @@ def llm_node(state):
     identity = prompt_loader.load("identity.txt")
     rules = prompt_loader.load("rules.txt")
 
-    # 2. Identificación del usuario y RECUPERACIÓN DE DATOS DE CLIENTE
+    # 2. Identificación del usuario y recuperación de datos
     user_id = state.get("user_id", "u_desconocido")
-    customer = state.get("customer_info", {})  # Recuperamos los datos inyectados en migrate_cart
+    customer = state.get("customer_info", {}) 
 
-    # 3. Obtenemos la "Realidad de la DB" en formato texto
+    # 3. Contexto del carrito
     real_cart_context = get_optimized_context(user_id)
     
-    # 4. Construcción del bloque de Identidad (El "Lente" de Osvi)
+    # 4. Construcción del bloque de Identidad (Aquí inyectamos la orden)
     if customer and customer.get("nombre"):
+        # USAMOS MAYÚSCULAS PARA RESALTAR LA ORDEN TÉCNICA
         identidad_contexto = (
-            f"--- CLIENTE IDENTIFICADO (NO PEDIR DATOS) ---\n"
-            f"Nombre: {customer.get('nombre')}\n"
-            f"Dirección: {customer.get('direccion')}\n"
-            f"Teléfono: {customer.get('telefono')}\n"
-            f"ACCIÓN: Ya tienes los datos. Si el usuario confirma el pedido, "
-            f"usa 'confirmar_pedido_directo' con esta información.\n"
+            f"--- DATOS DE CLIENTE VERIFICADOS (NO SOLICITAR) ---\n"
+            f"NOMBRE: {customer.get('nombre')}\n"
+            f"DIRECCIÓN: {customer.get('direccion')}\n"
+            f"TELÉFONO: {customer.get('telefono')}\n"
+            f"EMAIL: {customer.get('email', 'N/A')}\n"
+            f"--------------------------------------------------\n"
+            f"⚠️ INSTRUCCIÓN CRÍTICA DE EJECUCIÓN:\n"
+            f"Si el usuario confirma que estos datos son correctos o da luz verde, "
+            f"DEBES ejecutar inmediatamente la tool 'confirmar_pedido_directo'. "
+            f"No vuelvas a preguntar, usa estos datos exactos. ES OBLIGATORIO.\n"
         )
     else:
         identidad_contexto = (
             f"--- CLIENTE ANÓNIMO ---\n"
-            f"ACCIÓN: Debes solicitar Nombre, Dirección y Teléfono antes de cerrar el pedido.\n"
+            f"ACCIÓN: Debes solicitar Nombre, Dirección y Teléfono antes de cerrar.\n"
         )
 
-    # 5. Construcción del System Prompt Híbrido
+    # 5. Construcción del System Prompt Híbrido 
+    # TIP: Ponemos las reglas y la identidad AL FINAL para que tengan más peso
     system_prompt = (
         f"{identity}\n\n"
-        f"{identidad_contexto}\n" # Inyectamos la conciencia de quién es el usuario
         f"--- ESTADO DEL PEDIDO EN TIEMPO REAL ---\n"
         f"{real_cart_context}\n"
         f"----------------------------------------\n\n"
         f"REGLA CRÍTICA: El ID de este usuario es {user_id}. Úsalo en todas las tools.\n"
-        f"{rules}"
+        f"{rules}\n\n" # Reglas de comportamiento
+        f"{identidad_contexto}" # Última instrucción que lee antes del chat
     )
 
-    # 6. Ejecución del modelo con herramientas vinculadas
+    # 6. Ejecución del modelo
     model = llm_instance.get_model().bind_tools(tools_list)
     
-    # Combinamos el sistema con el historial de mensajes
+    # Combinamos System Prompt con historial
     messages = [SystemMessage(content=system_prompt)] + state["messages"]
     
     return {"messages": [model.invoke(messages)]}
