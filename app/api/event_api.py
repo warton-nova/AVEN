@@ -150,8 +150,7 @@ async def migrate_cart(req: MigrateRequest):
 
         print(f"🚚 Migrando pedido {req.nro_pedido} de {req.old_id} a {req.new_id}...")
 
-        # 1. ACTUALIZACIÓN EN SUPABASE
-        # ✅ CORRECCIÓN: Quitamos el 'await' aquí porque Supabase devuelve APIResponse directo
+        # 1. ACTUALIZACIÓN EN SUPABASE (Sincrónico según tu cliente actual)
         res = supabase.table("cart_items")\
             .update({
                 "user_id": req.new_id,
@@ -168,15 +167,17 @@ async def migrate_cart(req: MigrateRequest):
                 app_bot = app_workflow.compile(checkpointer=memory)
                 config = {"configurable": {"thread_id": req.new_id}}
 
-                # Aquí SÍ se mantiene el await porque AsyncSqliteSaver lo requiere
-                await app_bot.aupdate_state(config, {
-                    "user_id": req.new_id,
-                    "customer_info": req.customer_data 
-                })
-
-                await app_bot.aupdate_state(config, {
-                    "messages": [SystemMessage(content=f"SISTEMA: El usuario se ha identificado. Datos: {req.customer_data}")]
-                })
+                # ✅ CORRECCIÓN: Usamos aupdate_state con as_node="agent"
+                # Consolidamos ambos updates en una sola llamada para evitar conflictos
+                await app_bot.aupdate_state(
+                    config, 
+                    {
+                        "user_id": req.new_id,
+                        "customer_info": req.customer_data,
+                        "messages": [SystemMessage(content=f"SISTEMA: El usuario se ha identificado. Datos: {req.customer_data}")]
+                    },
+                    as_node="agent"  # <--- Esto resuelve el error 'Ambiguous update'
+                )
 
         return {
             "status": "success", 
