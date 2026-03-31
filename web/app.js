@@ -51,7 +51,6 @@ async function sendChat() {
 
         const data = await response.json();
 
-        /*
         // === LÓGICA DE MIGRACIÓN DE IDENTIDAD ===
         // Si el backend nos manda un user_id nuevo, lo actualizamos en caliente
         if (data.user_id && data.user_id !== userId) {
@@ -61,7 +60,6 @@ async function sendChat() {
             // 2. Lo persistimos para que no se pierda al recargar
             localStorage.setItem("osvi_user_id", userId);
         }
-        */
 
         if (data.response) {
             showMessage(data.response, 'bot');
@@ -540,32 +538,43 @@ window.finalizarPedidoApp = async function() {
 
 
 
-// --- 6. INICIALIZACIÓN ---
-document.addEventListener("DOMContentLoaded", () => {
-    // Carga inicial de productos
-    fetch("/products").then(res => res.json()).then(data => {
-        if(data.products) {
+// --- 6. INICIALIZACIÓN SEGURA ---
+document.addEventListener("DOMContentLoaded", async () => {
+    // 1. Carga de productos con protección
+    try {
+        const res = await fetch("/products");
+        const data = await res.json();
+        if (data && data.products) {
             renderCategories(data.products);
             renderProducts(data.products);
         }
-    });
+    } catch (err) {
+        console.error("❌ Error cargando catálogo:", err);
+    }
 
-    // Sincronización inicial del estado del carrito
-    const checkCartStatus = async () => {
-        try {
-            const res = await fetch(`/cart_status/${userId}`);
-            const data = await res.json();
-            if (data.count > 0) {
-                // Si ya tiene items, pedimos el resumen al servidor
-                sendEvent({ user_id: userId, type: "view_cart", customer_data: customerData });
-            }
-        } catch (err) { console.error("❌ Error en sync inicial:", err); }
-    };
+    // 2. Sincronización inicial (SIN BUCLES)
+    // Solo verificamos el conteo, no disparamos eventos complejos de UI aquí
+    try {
+        const res = await fetch(`/cart_status/${userId}`);
+        const data = await res.json();
+        
+        const btnClear = document.getElementById("btnClearCart");
+        const btnViewCart = document.getElementById("btnViewCart");
 
-    checkCartStatus();
+        if (data.count > 0) {
+            if (btnClear) btnClear.style.display = "inline-block";
+            if (btnViewCart) btnViewCart.style.display = "inline-block";
+            console.log("🛒 El usuario ya tiene productos en el carrito.");
+        }
+    } catch (err) { 
+        console.error("❌ Error en sync inicial:", err); 
+    }
 
+    // 3. Listener del Input
     const input = document.getElementById("messageInput");
     if (input) {
-        input.addEventListener("keypress", (e) => { if (e.key === "Enter") sendChat(); });
+        input.addEventListener("keypress", (e) => { 
+            if (e.key === "Enter") sendChat(); 
+        });
     }
 });
