@@ -48,9 +48,9 @@ async function sendChat() {
             customerData = JSON.parse(savedData);
             console.log("📤 Enviando datos de cliente actualizados:", customerData);
         }
-        catch (e) {
-            console.warn("⚠️ No se pudo refrescar customerData para el envío");
-        }
+    } catch (e) {
+        console.warn("⚠️ No se pudo refrescar customerData para el envío");
+    }
 
     showMessage(text, 'user');
     input.value = "";
@@ -90,7 +90,7 @@ async function sendChat() {
     } catch (err) {
         console.error("Error en chat:", err);
     }
-
+}
 
 
 async function sendEvent(payload) {
