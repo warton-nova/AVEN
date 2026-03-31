@@ -226,16 +226,33 @@ def llm_node(state):
     identity = prompt_loader.load("identity.txt")
     rules = prompt_loader.load("rules.txt")
 
-    # 2. Identificación del usuario
+    # 2. Identificación del usuario y RECUPERACIÓN DE DATOS DE CLIENTE
     user_id = state.get("user_id", "u_desconocido")
+    customer = state.get("customer_info", {})  # Recuperamos los datos inyectados en migrate_cart
 
     # 3. Obtenemos la "Realidad de la DB" en formato texto
-    # Aquí es donde el context_builder hace su magia (Top 5 + Nota de desborde)
     real_cart_context = get_optimized_context(user_id)
     
-    # 4. Construcción del System Prompt Híbrido
+    # 4. Construcción del bloque de Identidad (El "Lente" de Osvi)
+    if customer and customer.get("nombre"):
+        identidad_contexto = (
+            f"--- CLIENTE IDENTIFICADO (NO PEDIR DATOS) ---\n"
+            f"Nombre: {customer.get('nombre')}\n"
+            f"Dirección: {customer.get('direccion')}\n"
+            f"Teléfono: {customer.get('telefono')}\n"
+            f"ACCIÓN: Ya tienes los datos. Si el usuario confirma el pedido, "
+            f"usa 'confirmar_pedido_directo' con esta información.\n"
+        )
+    else:
+        identidad_contexto = (
+            f"--- CLIENTE ANÓNIMO ---\n"
+            f"ACCIÓN: Debes solicitar Nombre, Dirección y Teléfono antes de cerrar el pedido.\n"
+        )
+
+    # 5. Construcción del System Prompt Híbrido
     system_prompt = (
         f"{identity}\n\n"
+        f"{identidad_contexto}\n" # Inyectamos la conciencia de quién es el usuario
         f"--- ESTADO DEL PEDIDO EN TIEMPO REAL ---\n"
         f"{real_cart_context}\n"
         f"----------------------------------------\n\n"
@@ -243,8 +260,9 @@ def llm_node(state):
         f"{rules}"
     )
 
-    # 5. Ejecución del modelo con herramientas vinculadas
+    # 6. Ejecución del modelo con herramientas vinculadas
     model = llm_instance.get_model().bind_tools(tools_list)
+    
     # Combinamos el sistema con el historial de mensajes
     messages = [SystemMessage(content=system_prompt)] + state["messages"]
     
