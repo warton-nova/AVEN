@@ -41,6 +41,17 @@ async function sendChat() {
     const text = input.value.trim();
     if (!text) return;
 
+    // 1. REFRESH DE DATOS: Antes de enviar, miramos si el usuario llenó el modal
+    try {
+        const savedData = localStorage.getItem("osvi_customer_data");
+        if (savedData) {
+            customerData = JSON.parse(savedData);
+            console.log("📤 Enviando datos de cliente actualizados:", customerData);
+        }
+        catch (e) {
+            console.warn("⚠️ No se pudo refrescar customerData para el envío");
+        }
+
     showMessage(text, 'user');
     input.value = "";
     
@@ -48,9 +59,12 @@ async function sendChat() {
         const response = await fetch("/chat", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            // Enviamos el userId actual (el que puede ser u_anon...)
-            body: JSON.stringify({ user_id: userId, message: text, customer_data: customerData })
-            
+            // Enviamos el userId actual y los datos REFRESCADOS
+            body: JSON.stringify({ 
+                user_id: userId, 
+                message: text, 
+                customer_data: customerData 
+            })
         });
 
         const data = await response.json();
@@ -63,6 +77,9 @@ async function sendChat() {
             userId = data.user_id;
             // 2. Lo persistimos para que no se pierda al recargar
             localStorage.setItem("osvi_user_id", userId);
+
+            // TIP: Si migró a celular, podrías querer refrescar los datos del cliente  
+            // que el backend quizás ya tenía para ese número.
         }
 
         if (data.response) {
@@ -73,7 +90,8 @@ async function sendChat() {
     } catch (err) {
         console.error("Error en chat:", err);
     }
-}
+
+
 
 async function sendEvent(payload) {
     try {
@@ -94,6 +112,7 @@ async function sendEvent(payload) {
         console.error("❌ Error en el evento:", error);
     }
 }
+
 
 
 // --- 3. UI, MODAL Y CARRITO ---
