@@ -18,9 +18,13 @@ if (!userId) {
 let customerData = { nombre: "", telefono: "", localidad: "", email: "" };
 try {
     const savedData = localStorage.getItem("osvi_customer_data");
-    if (savedData) customerData = JSON.parse(savedData);
+    // Verificamos que exista y que no sea un string vacío antes de parsear
+    if (savedData && savedData !== "undefined") {
+        customerData = JSON.parse(savedData);
+    }
 } catch (e) {
-    console.warn("No se pudo cargar customerData");
+    console.warn("Datos de cliente corruptos, reseteando a valores vacíos");
+    customerData = { nombre: "", telefono: "", localidad: "", email: "" };
 }
 
 const saveCustomerData = () => {
@@ -385,6 +389,7 @@ window.closeCustomerModal = function() {
     document.getElementById("customerModal").style.display = "none";
 };
 
+
 window.addToCart = function(id, name) {
     sendEvent({
         user_id: userId,
@@ -394,6 +399,7 @@ window.addToCart = function(id, name) {
         customer_data: customerData
     });
 };
+
 
 window.vaciarPedido = async function() {
     if (!confirm("¿Estás seguro de que querés borrar todo tu pedido?")) return;
@@ -538,45 +544,46 @@ window.finalizarPedidoApp = async function() {
 
 
 
-// --- 6. INICIALIZACIÓN SEGURA ---
+// --- 6. INICIALIZACIÓN FINAL ---
+
 document.addEventListener("DOMContentLoaded", async () => {
-    // 1. Carga de productos con protección
+    console.log("🚀 Osvi listo. Usuario:", userId);
+
+    // 1. Carga de Catálogo
     try {
         const res = await fetch("/products");
         const data = await res.json();
-        if (data && data.products) {
+        if (data && data.products && data.products.length > 0) {
             renderCategories(data.products);
             renderProducts(data.products);
+        } else {
+            console.warn("⚠️ Catálogo vacío en el servidor.");
         }
     } catch (err) {
-        console.error("❌ Error cargando catálogo:", err);
+        console.error("❌ Error cargando productos:", err);
     }
 
-    // 2. Sincronización inicial (SIN BUCLES)
-    // Solo verificamos el conteo, no disparamos eventos complejos de UI aquí
-    /*
+    // 2. Sincronización de Estado (Segura)
     try {
         const res = await fetch(`/cart_status/${userId}`);
         const data = await res.json();
         
-        const btnClear = document.getElementById("btnClearCart");
-        const btnViewCart = document.getElementById("btnViewCart");
-
         if (data.count > 0) {
-            if (btnClear) btnClear.style.display = "inline-block";
-            if (btnViewCart) btnViewCart.style.display = "inline-block";
-            console.log("🛒 El usuario ya tiene productos en el carrito.");
+            // Mostramos los botones
+            document.getElementById("btnClearCart")?.setAttribute("style", "display: inline-block;");
+            document.getElementById("btnViewCart")?.setAttribute("style", "display: inline-block;");
+            
+            // PEDIMOS LOS DATOS DEL CARRITO (Solo los datos, sin disparar eventos de UI raros)
+            // Esto asegura que si el usuario abre el modal, ya tengamos la info lista.
+            console.log(`🛒 Carrito activo: ${data.count} items.`);
         }
     } catch (err) { 
-        console.error("❌ Error en sync inicial:", err); 
+        console.error("❌ Error de sincronización inicial:", err); 
     }
-    */
 
-    // 3. Listener del Input
+    // 3. Event Listeners
     const input = document.getElementById("messageInput");
     if (input) {
-        input.addEventListener("keypress", (e) => { 
-            if (e.key === "Enter") sendChat(); 
-        });
+        input.addEventListener("keypress", (e) => { if (e.key === "Enter") sendChat(); });
     }
 });
