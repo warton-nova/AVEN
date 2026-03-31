@@ -84,7 +84,7 @@ async def add_item_to_supabase(user_id: str, product_name: str, quantity: int = 
 @router.post("/event")  # Verifica si en tu app.js usas /event o /handle_event
 async def handle_event(req: EventRequest):
     try:
-        # 1. Conexión a la memoria de SQLite (Igual que en migrate_cart)
+        # 1. Conexión a la memoria de SQLite (Contexto asíncrono)
         async with AsyncSqliteSaver.from_conn_string(db_path) as memory:
             # COMPILAMOS para tener el objeto vivo (app_bot)
             app_bot = app_workflow.compile(checkpointer=memory)
@@ -117,8 +117,9 @@ async def handle_event(req: EventRequest):
 
             sys_msg = f"(Sistema: Sincronización post-{req.type}. Carrito en DB: {nombres_carrito})"
             
-            # ✅ CORRECCIÓN: Usamos app_bot (sincrónico, sin 'a' y sin 'await')
-            app_bot.update_state(config, {
+            # ✅ CORRECCIÓN CRÍTICA: Usamos 'await' y 'aupdate_state'
+            # Esto es obligatorio al usar AsyncSqliteSaver en el hilo principal
+            await app_bot.aupdate_state(config, {
                 "cart": nombres_carrito,
                 "total_price": total_final,
                 "messages": [{"role": "system", "content": sys_msg}]
@@ -149,7 +150,7 @@ async def migrate_cart(req: MigrateRequest):
 
         print(f"🚚 Migrando pedido {req.nro_pedido} de {req.old_id} a {req.new_id}...")
 
-        # 1. ACTUALIZACIÓN EN SUPABASE (Lleva await porque es I/O de red)
+        # 1. ACTUALIZACIÓN EN SUPABASE (Asíncrono)
         res = await supabase.table("cart_items")\
             .update({
                 "user_id": req.new_id,
@@ -158,24 +159,22 @@ async def migrate_cart(req: MigrateRequest):
             .eq("user_id", req.old_id)\
             .execute()
         
-        # 2. SINCRONIZACIÓN CON OSVI (Memoria del Agente)
+        # 2. SINCRONIZACIÓN CON OSVI
         if req.customer_data:
             print(f"🧠 Sincronizando datos de cliente con Osvi para ID: {req.new_id}", flush=True)
 
-            # Abrimos la conexión a la base de datos de sesiones (SQLite)
             async with AsyncSqliteSaver.from_conn_string(db_path) as memory:
-                # COMPILAMOS el grafo para obtener la instancia activa (app_bot)
                 app_bot = app_workflow.compile(checkpointer=memory)
                 config = {"configurable": {"thread_id": req.new_id}}
 
-                # Inyectamos los datos al estado (SIN await y usando el objeto COMPILADO)
-                app_bot.update_state(config, {
+                # ✅ CORRECCIÓN: Agregamos await y usamos aupdate_state
+                await app_bot.aupdate_state(config, {
                     "user_id": req.new_id,
                     "customer_info": req.customer_data 
                 })
 
-                # Mensaje de sistema para que el LLM sepa quién es el usuario (SIN await)
-                app_bot.update_state(config, {
+                # ✅ CORRECCIÓN: Agregamos await y usamos aupdate_state
+                await app_bot.aupdate_state(config, {
                     "messages": [SystemMessage(content=f"SISTEMA: El usuario se ha identificado. Datos: {req.customer_data}")]
                 })
 
@@ -185,6 +184,5 @@ async def migrate_cart(req: MigrateRequest):
             "items_actualizados": len(res.data) if res and hasattr(res, 'data') else 0
         }
     except Exception as e:
-        # Esto logueará el error real en Render para que no adivinemos más
         print(f"❌ Error en migrate_cart: {e}")
         return {"status": "error", "message": str(e)}
