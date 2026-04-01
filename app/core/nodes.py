@@ -238,13 +238,16 @@ def confirmar_pedido_directo(user_id: str, user_id_nuevo: str, nombre: str, dire
 
         # Retorno
         if "u_" in user_id or "cel_" in user_id: 
-            return f"{ticket_web}\n\n¡Pedido registrado! Tienes el detalle arriba. Osvi queda a tu disposición. 🦷✨"
+            # Para la Web, mandamos el HTML entre las etiquetas de control
+            return f"--- TICKET_OUTPUT_START ---\n{ticket_web}\n\n¡Pedido registrado! Tienes el detalle arriba. Osvi queda a tu disposición. 🦷✨\n--- TICKET_OUTPUT_END ---"
         else:
+            # Para Telegram, mandamos el texto plano (aquí no suelen ser necesarias las etiquetas, pero podés usarlas)
             return ticket_social
 
     except Exception as e:
         print(f"Error en confirmar_pedido_directo: {e}", flush=True)
         return f"Hubo un problema al registrar tu pedido: {str(e)}"
+
 
 
 # === LISTA DE HERRAMIENTAS (TOOLS) ===
