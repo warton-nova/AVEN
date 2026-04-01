@@ -137,7 +137,7 @@ def ver_carrito_completo(user_id: str):
 @tool
 def confirmar_pedido_directo(user_id: str, user_id_nuevo: str, nombre: str, direccion_completa: str, telefono: str, email: str = "N/A"):
     """
-    Registra el pedido, limpia el carrito y genera el ticket visual para el chat.
+    Registra el pedido, limpia el carrito y genera el ticket visual idéntico al Front.
     """
     try:
         # 1. Obtener items del carrito
@@ -147,11 +147,11 @@ def confirmar_pedido_directo(user_id: str, user_id_nuevo: str, nombre: str, dire
         if not items_actuales:
             return "Che, el carrito está vacío. No hay nada que confirmar."
 
-        # 2. Procesar Totales y Estructura
+        # 2. Procesar Totales y Estructura del Ticket Visual
         items_for_history = []
         total_pedido = 0
-        rows_html = "" # Para el ticket Web
-        lista_texto = "" # Para el ticket Telegram/Redes
+        rows_html = "" # Para el ticket Web (Estilo imagen del Front)
+        lista_texto = "" # Para Telegram
 
         for item in items_actuales:
             name = item.get("product_name")
@@ -161,17 +161,21 @@ def confirmar_pedido_directo(user_id: str, user_id_nuevo: str, nombre: str, dire
             total_pedido += sub
             items_for_history.append({"name": name, "price": price, "qty": qty, "subtotal": sub})
             
-            # Construimos las filas de la tabla (HTML)
-            rows_html += f"<tr><td style='padding:5px;'>{name} x{qty}</td><td style='text-align:right;'>${sub:,.2f}</td></tr>"
-            # Construimos la lista para texto plano
-            lista_texto += f"• {name} x{qty}: ${sub:,.2f}\n"
+            # FILA HTML ESTILO FRONT: Nombre azul/negrita, Cantidad centro, Subtotal derecha
+            rows_html += f"""
+            <tr style="border-bottom: 1px solid #f0f0f0;">
+                <td style="padding: 10px 5px; color: #007bff; font-weight: bold; font-size: 13px;">{name}</td>
+                <td style="padding: 10px 5px; text-align: center;">{qty}</td>
+                <td style="padding: 10px 5px; text-align: right;">${sub:,.0f}</td>
+            </tr>"""
+            
+            lista_texto += f"• {name} x{qty}: ${sub:,.0f}\n"
 
         # 3. Generar Nro de Pedido
         ahora = datetime.datetime.now()
         nro_pedido = f"{ahora.day}{ahora.minute}{user_id[-3:].upper()}"
 
-        # 4. Registrar en Supabase (Tabla 'pedidos')
-        # ... (Tu lógica de insert se mantiene igual) ...
+        # 4. Registrar en Supabase (Se mantiene igual)
         supabase.table("pedidos").insert({
             "nro_pedido": nro_pedido,
             "user_id": user_id_nuevo,
@@ -188,40 +192,54 @@ def confirmar_pedido_directo(user_id: str, user_id_nuevo: str, nombre: str, dire
         enviar_notificaciones_invisibles(nro_pedido, {"nombre": nombre}, items_for_history, total_pedido)
         supabase.table("cart_items").delete().eq("user_id", user_id).execute()
 
-        # === 7. CONSTRUCCIÓN DEL TICKET MULTICANAL ===
+        # === 7. CONSTRUCCIÓN DEL TICKET MULTICANAL (ESTILO MEJORADO) ===
         
-        # Versión HTML (Idéntica a tu app.js)
+        # Versión HTML: Réplica exacta de la imagen que me pasaste
         ticket_web = f"""
-<div style="background: #fff; border: 2px solid #28a745; border-radius: 10px; padding: 15px; margin: 10px 0; font-family: sans-serif; box-shadow: 0 4px 6px rgba(0,0,0,0.1); color: #333;">
-    <h4 style="margin: 0 0 10px 0; color: #28a745; border-bottom: 1px solid #eee; padding-bottom: 5px;">✅ Pedido Confirmado</h4>
-    <div style="margin-bottom: 15px; font-size: 12px;">
-        <table style="width:100%; border-collapse: collapse;">
-            {rows_html}
-        </table>
+<div style="background: #fff; border: 2px solid #28a745; border-radius: 12px; padding: 15px; margin: 10px 0; font-family: sans-serif; box-shadow: 0 4px 10px rgba(0,0,0,0.1); color: #333; max-width: 350px;">
+    <div style="display: flex; align-items: center; margin-bottom: 10px; color: #28a745; font-weight: bold; font-size: 16px;">
+        <span style="margin-right: 8px;">✅</span> Pedido Confirmado
     </div>
-    <div style="background: #f9f9f9; padding: 10px; border-radius: 6px; border: 1px solid #eee;">
-        <p style="font-size: 13px; margin: 0; color: #555;">
-            Orden: <strong>#ORD-{nro_pedido}</strong><br>
-            <span style="font-size: 14px; color: #000;">TOTAL: <strong>${total_pedido:,.2f}</strong></span>
-        </p>
+    <hr style="border: 0; border-top: 1px solid #eee; margin-bottom: 15px;">
+
+    <div style="background: #f8f9fa; border-radius: 8px; padding: 12px; margin-bottom: 15px; border: 1px solid #eef0f2;">
+        <h4 style="margin: 0 0 8px 0; color: #007bff;">Pedido #ORD-{nro_pedido}</h4>
+        <p style="margin: 4px 0; font-size: 13px;"><strong>Cliente:</strong> {nombre}</p>
+        <p style="margin: 4px 0; font-size: 13px;"><strong>Entrega:</strong> {direccion_completa}</p>
+        <p style="margin: 4px 0; font-size: 13px;"><strong>WhatsApp:</strong> {telefono}</p>
+    </div>
+
+    <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+        <thead>
+            <tr style="color: #888; text-transform: uppercase; border-bottom: 2px solid #eee;">
+                <th style="text-align: left; padding-bottom: 5px;">PRODUCTO</th>
+                <th style="text-align: center; padding-bottom: 5px;">CANT.</th>
+                <th style="text-align: right; padding-bottom: 5px;">SUBTOTAL</th>
+            </tr>
+        </thead>
+        <tbody>
+            {rows_html}
+        </tbody>
+    </table>
+
+    <div style="text-align: right; margin-top: 15px; padding-top: 10px; border-top: 2px solid #333;">
+        <span style="font-size: 12px; color: #666; text-transform: uppercase;">TOTAL PEDIDO:</span>
+        <div style="font-size: 24px; font-weight: bold; color: #2c3e50;">${total_pedido:,.0f}</div>
     </div>
 </div>
 """
-        # Versión Texto (Para Telegram/Instagram)
         ticket_social = (
             f"✅ *Pedido Confirmado #ORD-{nro_pedido}*\n\n"
             f"{lista_texto}\n"
-            f"💰 *TOTAL: ${total_pedido:,.2f}*\n"
+            f"💰 *TOTAL: ${total_pedido:,.0f}*\n"
             f"📍 Envío a: {direccion_completa}\n\n"
             f"¡Gracias por tu compra, {nombre}! 🦷✨"
         )
 
-        # Lógica de retorno: Detectamos si el user_id viene de la web o no
+        # Retorno
         if "u_" in user_id or "cel_" in user_id: 
-            # Si estamos en la Web (usamos el HTML para que showMessage lo renderice)
-            return f"{ticket_web}\n¡Pedido registrado! Tienes el detalle arriba. Osvi queda a tu disposición. 🦷✨"
+            return f"{ticket_web}\n\n¡Pedido registrado! Tienes el detalle arriba. Osvi queda a tu disposición. 🦷✨"
         else:
-            # Para Telegram/Otros
             return ticket_social
 
     except Exception as e:
