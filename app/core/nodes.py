@@ -137,49 +137,41 @@ def ver_carrito_completo(user_id: str):
 @tool
 def confirmar_pedido_directo(user_id: str, user_id_nuevo: str, nombre: str, direccion_completa: str, telefono: str, email: str = "N/A"):
     """
-    Registra el pedido en la base de datos 'pedidos', limpia el carrito y dispara 
-    las notificaciones a la tienda. Úsala cuando el usuario confirme el cierre.
-    Argumentos:
-    - nombre: Nombre del cliente.
-    - direccion_completa: Calle, número y localidad/ciudad.
-    - telefono: Número de contacto.
-    - email: Opcional (N/A si no lo tiene).
+    Registra el pedido, limpia el carrito y genera el ticket visual para el chat.
     """
     try:
-        print(f"Iniciando tool confirmar_pedido_directo: {user_id}, {user_id_nuevo}", flush=True)
-        # 1. Obtener items del carrito (Igual que en tu router)
-        print(f"1. Obtener items del carrito")
+        # 1. Obtener items del carrito
         res_cart = supabase.table("cart_items").select("*").eq("user_id", user_id).execute()
         items_actuales = res_cart.data
         
         if not items_actuales:
             return "Che, el carrito está vacío. No hay nada que confirmar."
 
-        # 2. Procesar Totales y Estructura (Tu lógica de orders_api)
-        print(f"2. Procesar Totales y Estructura", flush=True)
+        # 2. Procesar Totales y Estructura
         items_for_history = []
         total_pedido = 0
+        rows_html = "" # Para el ticket Web
+        lista_texto = "" # Para el ticket Telegram/Redes
+
         for item in items_actuales:
+            name = item.get("product_name")
             price = float(item.get("price") or 0)
             qty = int(item.get("quantity") or 1)
             sub = price * qty
             total_pedido += sub
-            items_for_history.append({"name": item.get("product_name"), "price": price, "qty": qty, "subtotal": sub})
+            items_for_history.append({"name": name, "price": price, "qty": qty, "subtotal": sub})
+            
+            # Construimos las filas de la tabla (HTML)
+            rows_html += f"<tr><td style='padding:5px;'>{name} x{qty}</td><td style='text-align:right;'>${sub:,.2f}</td></tr>"
+            # Construimos la lista para texto plano
+            lista_texto += f"• {name} x{qty}: ${sub:,.2f}\n"
 
-        # 3. Generar Nro de Pedido (Usando tu lógica)
-        print(f"3. Generar Nro de Pedido", flush=True)
+        # 3. Generar Nro de Pedido
         ahora = datetime.datetime.now()
         nro_pedido = f"{ahora.day}{ahora.minute}{user_id[-3:].upper()}"
 
         # 4. Registrar en Supabase (Tabla 'pedidos')
-        print(f"4. Registrar en Supabase: {user_id_nuevo}", flush=True)
-        customer_data = {
-            "nombre": nombre,
-            "telefono": telefono,
-            "email": email,
-            "localidad": direccion_completa
-        }
-        
+        # ... (Tu lógica de insert se mantiene igual) ...
         supabase.table("pedidos").insert({
             "nro_pedido": nro_pedido,
             "user_id": user_id_nuevo,
@@ -192,17 +184,45 @@ def confirmar_pedido_directo(user_id: str, user_id_nuevo: str, nombre: str, dire
             "status": "PENDIENTE_PAGO"
         }).execute()
 
-        # 5. Notificaciones (Aquí las lanzamos directo o con un hilo simple)
-        # Nota: En la Tool no tenemos BackgroundTasks de FastAPI fácil, 
-        # pero podemos llamarla directo ya que es el final del flujo del chat.
-        print(f"5. Notificaciones: {nro_pedido}", flush=True)
-        enviar_notificaciones_invisibles(nro_pedido, customer_data, items_for_history, total_pedido)
-
-        # 6. Limpiar carrito
-        print(f"6. Limpiar carrito", flush=True)
+        # 5. Notificaciones y 6. Limpiar carrito
+        enviar_notificaciones_invisibles(nro_pedido, {"nombre": nombre}, items_for_history, total_pedido)
         supabase.table("cart_items").delete().eq("user_id", user_id).execute()
 
-        return f"¡Listo el pollo! Pedido #ORD-{nro_pedido} confirmado por ${total_pedido:,.2f}. Ya le mandé el ticket al depósito y te van a contactar para el envío a {direccion_completa}. ¡Gracias por la compra!"
+        # === 7. CONSTRUCCIÓN DEL TICKET MULTICANAL ===
+        
+        # Versión HTML (Idéntica a tu app.js)
+        ticket_web = f"""
+<div style="background: #fff; border: 2px solid #28a745; border-radius: 10px; padding: 15px; margin: 10px 0; font-family: sans-serif; box-shadow: 0 4px 6px rgba(0,0,0,0.1); color: #333;">
+    <h4 style="margin: 0 0 10px 0; color: #28a745; border-bottom: 1px solid #eee; padding-bottom: 5px;">✅ Pedido Confirmado</h4>
+    <div style="margin-bottom: 15px; font-size: 12px;">
+        <table style="width:100%; border-collapse: collapse;">
+            {rows_html}
+        </table>
+    </div>
+    <div style="background: #f9f9f9; padding: 10px; border-radius: 6px; border: 1px solid #eee;">
+        <p style="font-size: 13px; margin: 0; color: #555;">
+            Orden: <strong>#ORD-{nro_pedido}</strong><br>
+            <span style="font-size: 14px; color: #000;">TOTAL: <strong>${total_pedido:,.2f}</strong></span>
+        </p>
+    </div>
+</div>
+"""
+        # Versión Texto (Para Telegram/Instagram)
+        ticket_social = (
+            f"✅ *Pedido Confirmado #ORD-{nro_pedido}*\n\n"
+            f"{lista_texto}\n"
+            f"💰 *TOTAL: ${total_pedido:,.2f}*\n"
+            f"📍 Envío a: {direccion_completa}\n\n"
+            f"¡Gracias por tu compra, {nombre}! 🦷✨"
+        )
+
+        # Lógica de retorno: Detectamos si el user_id viene de la web o no
+        if "u_" in user_id or "cel_" in user_id: 
+            # Si estamos en la Web (usamos el HTML para que showMessage lo renderice)
+            return f"{ticket_web}\n¡Pedido registrado! Tienes el detalle arriba. Osvi queda a tu disposición. 🦷✨"
+        else:
+            # Para Telegram/Otros
+            return ticket_social
 
     except Exception as e:
         print(f"Error en confirmar_pedido_directo: {e}", flush=True)
