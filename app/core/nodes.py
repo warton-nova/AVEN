@@ -195,20 +195,17 @@ def confirmar_pedido_directo(user_id: str, user_id_nuevo: str, nombre: str, dire
         # === 7. CONSTRUCCIÓN DEL TICKET MULTICANAL (ESTILO MEJORADO) ===
         
         # Versión HTML: Réplica exacta de la imagen que me pasaste
-        ticket_web = f"""
-<div style="background: #fff; border: 2px solid #28a745; border-radius: 12px; padding: 15px; margin: 10px 0; font-family: sans-serif; box-shadow: 0 4px 10px rgba(0,0,0,0.1); color: #333; max-width: 350px;">
-    <div style="display: flex; align-items: center; margin-bottom: 10px; color: #28a745; font-weight: bold; font-size: 16px;">
+        ticket_web = f"""<div style="background: #fff; border: 2px solid #28a745; border-radius: 12px; padding: 15px; margin: 10px 0; font-family: sans-serif; box-shadow: 0 4px 10px rgba(0,0,0,0.1); color: #333; max-width: 350px;">
+    <div style="display: flex; align-items: center; margin-bottom: 8px; color: #28a745; font-weight: bold; font-size: 16px;">
         <span style="margin-right: 8px;">✅</span> Pedido Confirmado
     </div>
-    <hr style="border: 0; border-top: 1px solid #eee; margin-bottom: 15px;">
-
+    <hr style="border: 0; border-top: 1px solid #eee; margin-bottom: 12px;">
     <div style="background: #f8f9fa; border-radius: 8px; padding: 12px; margin-bottom: 15px; border: 1px solid #eef0f2;">
-        <h4 style="margin: 0 0 8px 0; color: #007bff;">Pedido #ORD-{nro_pedido}</h4>
-        <p style="margin: 4px 0; font-size: 13px;"><strong>Cliente:</strong> {nombre}</p>
-        <p style="margin: 4px 0; font-size: 13px;"><strong>Entrega:</strong> {direccion_completa}</p>
-        <p style="margin: 4px 0; font-size: 13px;"><strong>WhatsApp:</strong> {telefono}</p>
+        <h4 style="margin: 0 0 8px 0; color: #007bff; font-size: 15px;">Pedido #ORD-{nro_pedido}</h4>
+        <p style="margin: 4px 0; font-size: 13px; color: #555;"><strong>Cliente:</strong> {nombre}</p>
+        <p style="margin: 4px 0; font-size: 13px; color: #555;"><strong>Entrega:</strong> {direccion_completa}</p>
+        <p style="margin: 4px 0; font-size: 13px; color: #555;"><strong>WhatsApp:</strong> {telefono}</p>
     </div>
-
     <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
         <thead>
             <tr style="color: #888; text-transform: uppercase; border-bottom: 2px solid #eee;">
@@ -221,13 +218,12 @@ def confirmar_pedido_directo(user_id: str, user_id_nuevo: str, nombre: str, dire
             {rows_html}
         </tbody>
     </table>
-
     <div style="text-align: right; margin-top: 15px; padding-top: 10px; border-top: 2px solid #333;">
-        <span style="font-size: 12px; color: #666; text-transform: uppercase;">TOTAL PEDIDO:</span>
-        <div style="font-size: 24px; font-weight: bold; color: #2c3e50;">${total_pedido:,.0f}</div>
+        <span style="font-size: 11px; color: #666; text-transform: uppercase; letter-spacing: 0.5px;">TOTAL PEDIDO:</span>
+        <div style="font-size: 24px; font-weight: bold; color: #2c3e50; margin-top: 2px;">${total_pedido:,.0f}</div>
     </div>
-</div>
-"""
+</div>"""
+        
         ticket_social = (
             f"✅ *Pedido Confirmado #ORD-{nro_pedido}*\n\n"
             f"{lista_texto}\n"
@@ -239,7 +235,7 @@ def confirmar_pedido_directo(user_id: str, user_id_nuevo: str, nombre: str, dire
         # Retorno
         if "u_" in user_id or "cel_" in user_id: 
             # Para la Web, mandamos el HTML entre las etiquetas de control
-            return f"--- TICKET_OUTPUT_START ---\n{ticket_web}\n\n¡Pedido registrado! Tienes el detalle arriba. Osvi queda a tu disposición. 🦷✨\n--- TICKET_OUTPUT_END ---"
+            return f"{ticket_web}\n\n¡Pedido registrado! Tienes el detalle arriba. Osvi queda a tu disposición. 🦷✨"
         else:
             # Para Telegram, mandamos el texto plano (aquí no suelen ser necesarias las etiquetas, pero podés usarlas)
             return ticket_social
