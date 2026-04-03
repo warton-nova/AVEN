@@ -235,7 +235,7 @@ def confirmar_pedido_directo(user_id: str, user_id_nuevo: str, nombre: str, dire
         # Retorno
         if "u_" in user_id or "cel_" in user_id: 
             # Para la Web, mandamos el HTML entre las etiquetas de control
-            return f"{ticket_web}\n\n¡Pedido registrado! Tienes el detalle arriba. Osvi queda a tu disposición. 🦷✨"
+            return f"{ticket_web}\n\n¡Pedido registrado! Tienes el detalle arriba. Wartie queda a tu disposición. 🦷✨"
         else:
             # Para Telegram, mandamos el texto plano (aquí no suelen ser necesarias las etiquetas, pero podés usarlas)
             return ticket_social
@@ -335,7 +335,7 @@ def tool_node(state):
                 data = gestionar_carrito_supabase.invoke(t_args)
             
             elif t_name == "buscar_productos_supabase":
-                # Limpieza proactiva: si Osvi mandó basura, la sacamos
+                # Limpieza proactiva: si Wartie mandó basura, la sacamos
                 t_args.pop("user_id", None)
                 # Si se olvidó la query pero mandó el nombre por otro lado, lo rescatamos
                 if "query" not in t_args:

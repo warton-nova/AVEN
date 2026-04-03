@@ -112,7 +112,7 @@ async def handle_event(req: EventRequest):
                 res_text = f"¡Excelente elección! La sección de **{cat}** tiene productos de alta calidad."
 
             # --- SINCRONIZACIÓN FINAL CON EL AGENTE ---
-            # Traemos el estado real de la DB para dárselo a Osvi
+            # Traemos el estado real de la DB para dárselo a Wartie
             productos_detalle, total_final, nombres_carrito = await get_cart_from_supabase(req.user_id)
 
             sys_msg = f"(Sistema: Sincronización post-{req.type}. Carrito en DB: {nombres_carrito})"
@@ -159,9 +159,9 @@ async def migrate_cart(req: MigrateRequest):
             .eq("user_id", req.old_id)\
             .execute()
         
-        # 2. SINCRONIZACIÓN CON OSVI
+        # 2. SINCRONIZACIÓN CON WARTIE
         if req.customer_data:
-            print(f"🧠 Sincronizando datos de cliente con Osvi para ID: {req.new_id}", flush=True)
+            print(f"🧠 Sincronizando datos de cliente con Wartie para ID: {req.new_id}", flush=True)
 
             async with AsyncSqliteSaver.from_conn_string(db_path) as memory:
                 app_bot = app_workflow.compile(checkpointer=memory)

@@ -1,5 +1,5 @@
 # --- NÚCLEO DEL SERVIDOR (BACKEND) ---
-fastapi                     # El framework para crear el API de Osvi
+fastapi                     # El framework para crear el API de Wartie
 uvicorn                     # El servidor que corre FastAPI (usado en Render)
 python-dotenv               # Para leer las variables de entorno (.env) como tu API KEY
 httpx                       # Para hacer peticiones HTTP asíncronas (necesario para APIs externas)
@@ -10,8 +10,8 @@ langchain-openai            # Conector de LangChain con OpenAI (necesario para C
 langchain-core              # El motor base de LangChain (mensajes, herramientas, etc.)
 
 # --- ORQUESTACIÓN DEL AGENTE (GRAFO) ---
-langgraph                   # La lógica de estados y nodos (el "cerebro" circular de Osvi)
-langgraph-checkpoint-sqlite # Para que Osvi tenga "memoria" a largo plazo de las charlas
+langgraph                   # La lógica de estados y nodos (el "cerebro" circular de Wartie)
+langgraph-checkpoint-sqlite # Para que Wartie tenga "memoria" a largo plazo de las charlas
 aiosqlite                   # Driver para que la memoria SQLite funcione de forma rápida/asíncrona
 
 # --- BASE DE DATOS (CATÁLOGO) ---

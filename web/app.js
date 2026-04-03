@@ -1,7 +1,7 @@
 // --- 1. IDENTIDAD Y MEMORIA (Blindado para Incógnito) ---
 let userId;
 try {
-    userId = localStorage.getItem("osvi_user_id");
+    userId = localStorage.getItem("wartie_user_id");
 } catch (e) {
     userId = null;
 }
@@ -9,7 +9,7 @@ try {
 if (!userId) {
     userId = "u_" + Math.floor(Date.now() / 1000) + "_" + Math.random().toString(36).substring(2, 7);
     try {
-        localStorage.setItem("osvi_user_id", userId);
+        localStorage.setItem("wartie_user_id", userId);
     } catch (e) {
         console.warn("LocalStorage bloqueado, usando ID en memoria");
     }
@@ -17,7 +17,7 @@ if (!userId) {
 
 let customerData = { nombre: "", telefono: "", localidad: "", email: "" };
 try {
-    const savedData = localStorage.getItem("osvi_customer_data");
+    const savedData = localStorage.getItem("wartie_customer_data");
     // Verificamos que exista y que no sea un string vacío antes de parsear
     if (savedData && savedData !== "undefined") {
         customerData = JSON.parse(savedData);
@@ -29,7 +29,7 @@ try {
 
 const saveCustomerData = () => {
     try {
-        localStorage.setItem("osvi_customer_data", JSON.stringify(customerData));
+        localStorage.setItem("wartie_customer_data", JSON.stringify(customerData));
     } catch (e) {
         console.warn("No se pudo guardar customerData");
     }
@@ -43,7 +43,7 @@ async function sendChat() {
 
     // 1. REFRESH DE DATOS: Antes de enviar, miramos si el usuario llenó el modal
     try {
-        const savedData = localStorage.getItem("osvi_customer_data");
+        const savedData = localStorage.getItem("wartie_customer_data");
         if (savedData) {
             customerData = JSON.parse(savedData);
             console.log("📤 Enviando datos de cliente actualizados:", customerData);
@@ -76,7 +76,7 @@ async function sendChat() {
             // 1. Actualizamos la variable en memoria
             userId = data.user_id;
             // 2. Lo persistimos para que no se pierda al recargar
-            localStorage.setItem("osvi_user_id", userId);
+            localStorage.setItem("wartie_user_id", userId);
 
             // TIP: Si migró a celular, podrías querer refrescar los datos del cliente  
             // que el backend quizás ya tenía para ese número.
@@ -358,7 +358,7 @@ window.saveCustomerModal = async function() {
     };
 
 
-    // 1. MIGRACIÓN DE IDENTIDAD + AVISO A OSVI
+    // 1. MIGRACIÓN DE IDENTIDAD + AVISO A WARTIE
 
     try {
         await fetch("/migrate_cart", {
@@ -368,13 +368,13 @@ window.saveCustomerModal = async function() {
                 old_id: oldId, 
                 new_id: newId, 
                 nro_pedido: nroUnico,
-                customer_data: tempCustomerData // <--- AQUÍ OSVI RECIBE LOS DATOS
+                customer_data: tempCustomerData // <--- AQUÍ WARTIE RECIBE LOS DATOS
             })
         });
         
         userId = newId;
         // Guarda ese nuevo ID en el almacenamiento local del navegador
-        localStorage.setItem("osvi_user_id", userId);
+        localStorage.setItem("wartie_user_id", userId);
 
         // Actualizamos la variable global y el localStorage del cliente
         customerData = tempCustomerData;
@@ -500,7 +500,7 @@ window.finalizarPedidoApp = async function() {
                     </div>
                 `;
                 window.showMessage(ticketHTML, 'bot');
-                window.showMessage("¡Pedido registrado! Tienes el detalle arriba. Osvi queda a tu disposición. 🦷✨", 'bot');
+                window.showMessage("¡Pedido registrado! Tienes el detalle arriba. Wartie queda a tu disposición. 🦷✨", 'bot');
             }
 
             // --- B. CAMBIAR CONTENIDO DEL MODAL (Confirmación Manual) ---
@@ -545,7 +545,7 @@ window.finalizarPedidoApp = async function() {
                 if (window.cart) window.cart = [];
                 if (window.renderCart) window.renderCart([]);
                 
-                console.log("✨ [DEBUG 6] Carrito y Modal reseteados. Osvi está listo para otra orden.");
+                console.log("✨ [DEBUG 6] Carrito y Modal reseteados. Wartie está listo para otra orden.");
             };
 
         } else {
@@ -566,7 +566,7 @@ window.finalizarPedidoApp = async function() {
 // --- 6. INICIALIZACIÓN FINAL ---
 
 document.addEventListener("DOMContentLoaded", async () => {
-    console.log("🚀 Osvi listo. Usuario:", userId);
+    console.log("🚀 Wartie listo. Usuario:", userId);
 
     // 1. Carga de Catálogo
     try {

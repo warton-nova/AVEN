@@ -55,14 +55,14 @@ async def chat(req: ChatRequest):
             # --- 1. SINCRONIZACIÓN: Traemos la verdad de Supabase ---
             productos_detalle, total_final, nombres_carrito = await get_cart_from_supabase(req.user_id)
 
-            resumen_pedidos_osvi = "\n".join([
+            resumen_pedidos_wartie = "\n".join([
                 f"- {p['name']} (Cant: {p['qty']}) | Precio Unit: ${p['price']} | Subtotal: ${p['subtotal']}" 
                 for p in productos_detalle
             ])
 
             info_contexto = (
                 f"SISTEMA: El pedido actual en la base de datos es:\n"
-                f"{resumen_pedidos_osvi}\n"
+                f"{resumen_pedidos_wartie}\n"
                 f"TOTAL ACUMULADO: ${total_final:,.2f}\n"
                 f"ID Usuario: {req.user_id}\n"
                 f"CANAL ACTUAL: {req.channel.upper()}"
@@ -134,7 +134,7 @@ async def clear_cart(req: ChatRequest):
             app_bot = app_workflow.compile(checkpointer=memory)
             config = {"configurable": {"thread_id": req.user_id}}
             
-            # Limpiamos TODO el estado para que Osvi empiece de cero
+            # Limpiamos TODO el estado para que Wartie empiece de cero
             app_bot.update_state(config, {
                 "cart": [], 
                 "total_price": 0,

@@ -13,7 +13,7 @@ response = client.chat.completions.create(
     messages=[
         {
             "role": "system",
-            "content": "Sos Osvi, asistente de un negocio de insumos odontológicos. Sos cercano y profesional."
+            "content": "Sos Wartie, asistente de un negocio de insumos odontológicos. Sos cercano y profesional."
         },
         {
             "role": "user",
